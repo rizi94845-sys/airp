@@ -109,6 +109,14 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- 存储：IndexedDB，打不开时只存内存 ---------- */
 const NAI={url:"https://image.novelai.net",key:"",model:"nai-diffusion-4-5-full",size:"832x1216",steps:28,scale:5,sampler:"k_euler_ancestral",negative:"lowres, bad anatomy, bad hands, text, watermark, worst quality",artistId:"",mode:"off"};
+const OLD_NEG=NAI.negative;
+NAI.negative="lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, multiple views, logo, too many watermarks, blank page, text, watermark, signature, username, bad anatomy, bad hands, bad feet, extra digits, fewer digits, fused fingers, extra limbs, missing limbs";
+NAI.quality="very aesthetic, masterpiece, no text";
+const DRAW=[
+["分开写","场景部分只写：人数（如 1boy, 1girl）、景别、视角、地点、能看见的道具、光线时间、色调、多人之间的互动。每个出场角色单独一段：性别写 boy 或 girl，然后是当前服装、表情、视线、姿势动作、站在画面左侧还是右侧。某个人的外貌和衣服绝不写进场景部分或别人的段落。"],
+["挑画面与构图","只画一个瞬间，不要把先后发生的动作塞进一张图。景别只选一个：close-up、upper body、cowboy shot、full body、wide shot，要能装下核心动作；画面外的部位不写。必须写明光源、时间和色调。地点和天气以原文为准，不要自己加。"],
+["标签写法","用简短的英文 danbooru 标签，逗号分隔，不写句子，不用圆括号分组。表情和视线各用一个标准标签，例如 smile、blush、looking at another、looking down。服装写清颜色和款式。"],
+["输出前自检","输出前核对：人数和段落数一致；同一只手没有同时做两个动作；肢体接触写清是谁的哪只手碰到哪里；没有互相冲突的地点或景别；删掉画不出来的心理描写。"]];
 const MM={url:"https://api.minimaxi.com",key:"",model:"speech-2.8-hd",voice:"",speed:1,quotes:false,polish:false};
 const DEF={presets:[],presetId:"",imgGuide:[],voiceGuide:[],gallery:[],nai:NAI,mm:MM,chars:[],chats:{},apis:[],apiId:"",masks:[],maskId:"",cmds:[],extras:[],books:[],voices:[],artists:[],
  me:{name:"我",bio:"",avatar:"",banner:""},
@@ -125,6 +133,8 @@ const getImg=async id=>mem[id]||(idb?await kv("readonly",s=>s.get("img:"+id)):nu
 function dropImg(id){delete mem[id];delete urls[id];if(idb)kv("readwrite",s=>s.delete("img:"+id)).catch(()=>{})}
 async function hydrate(){for(const el of document.querySelectorAll("img[data-img]")){const id=el.dataset.img;if(!urls[id]){const b=await getImg(id);if(!b)continue;urls[id]=URL.createObjectURL(b)}el.src=urls[id]}}
 function migrate(){
+ if(!S.drawSeeded){S.imgGuide=[...[...DRAW,["我的补充",""]].map(([title,content],i)=>({title,content,keys:[],constant:true,on:true,order:(i+1)*10,pos:"before"})),...(S.imgGuide||[]).map(e=>({...e,order:Math.max(e.order,60)}))];S.drawSeeded=true}
+ if(S.nai?.negative===OLD_NEG)delete S.nai.negative;
  S.nai={...NAI,...S.nai};S.mm={...MM,...S.mm};
  if(!S.presets.length){const o=S.preset||DEF.preset;const e=(title,content,pos)=>({title,content,pos,on:true,order:100,keys:[],constant:true});
   S.presets=[{id:uid(),name:"默认预设",temp:o.temp,max:o.max,history:o.history,entries:[e("主提示词",o.main,"before"),...(o.post?[e("历史后指令",o.post,"after")]:[])]}];S.presetId=S.presets[0].id}
@@ -169,7 +179,7 @@ async function pngText(buf){
  return out;
 }
 const decode=t=>{t=t.trim();if(t[0]==="{")return JSON.parse(t);return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0))))};
-const blank=()=>({id:uid(),name:"",avatar:"",cover:"",chatBg:"",tags:[],fav:false,description:"",personality:"",scenario:"",first_mes:"",alts:[],mes_example:"",system_prompt:"",post:"",book:[],added:Date.now(),remark:"",notes:"",maskId:"",voiceId:"",bookIds:[]});
+const blank=()=>({id:uid(),name:"",avatar:"",cover:"",chatBg:"",tags:[],fav:false,description:"",personality:"",scenario:"",first_mes:"",alts:[],mes_example:"",system_prompt:"",post:"",book:[],look:"",added:Date.now(),remark:"",notes:"",maskId:"",voiceId:"",bookIds:[]});
 function fromCard(j){
  const d=j.data&&typeof j.data==="object"?j.data:j;
  if(!d.name&&!d.description&&!d.first_mes)throw new Error("这个文件里没有角色卡内容");
@@ -277,6 +287,15 @@ function render(keep){theme();const old=$("#scroll"),pos=old?.scrollTop,draft=$(
 /* ---------- 对话与 API ---------- */
 function greet(c){const k=winKey(c);if(!S.chats[k]?.length){S.chats[k]=c.first_mes?[{role:"assistant",text:c.first_mes,t:Date.now()}]:[];save()}}
 function openChat(id){const c=char(id);if(busy&&busy.id!==id)busy.abort();wins(c);greet(c);go("chat",id)}
+const stripNl=t=>String(t).replace(/\{\{#nl\}\}[\s\S]*?\{\{\/nl\}\}/g,"").replace(/\{\{[\^\/]nl\}\}/g,"");
+const FORMAT="最终格式（以此为准，忽略其他任何要求输出 JSON 或思考过程的写法）：只有一行英文标签，用竖线 | 分段。第一段是场景，之后每个出场角色一段。有名字的角色，该段以 @名字 开头。例：1boy, 1girl, full body, street, afternoon, sunlight | @甲, boy, black tank top, smile, looking at another, walking | @乙, girl, white shirt, looking up, holding another's arm";
+const looks=c=>c?[[c.name,c.look],[uname(c),mask(c)?mask(c).look:S.me.look]]:S.chars.filter(x=>x.look).map(x=>[x.name,x.look]);
+const cast=c=>{const l=looks(c);return l.length?"可用的角色名：\n"+l.map(([n,look])=>`@${n}：${look?"已有外貌档案（程序会自动补上长相，你不要再写发色瞳色体型）":"没有外貌档案，请在该段写出发色发型、瞳色和体型"}`).join("\n"):""};
+const drawRules=(recent,c)=>[...hit(S.imgGuide,recent).filter(x=>x.trim()).map(stripNl),cast(c),FORMAT].filter(Boolean).join("\n\n");
+function expand(prompt,c){
+ for(const[n,look]of looks(c).sort((a,b)=>b[0].length-a[0].length))prompt=prompt.split("@"+n).join(look||"");
+ return prompt.split("|").map(s=>s.replace(/@[^,|]+/g,"").split(",").map(x=>x.trim()).filter((x,i,l)=>x&&l.indexOf(x)===i).join(", ")).filter(Boolean);
+}
 const hit=(list,recent)=>list.filter(e=>e.on&&(e.constant||[].concat(e.keys).some(k=>k&&recent.includes(String(k).toLowerCase())))).sort((a,b)=>a.order-b.order).map(e=>e.content);
 function buildMessages(c,hist){
  const p=preset(),recent=hist.slice(-6).map(m=>m.text).join("\n").toLowerCase();
@@ -286,7 +305,7 @@ function buildMessages(c,hist){
  const main=c.system_prompt?orig(c.system_prompt,before):before;
  const sys=[main,c.description&&`【角色设定】\n${c.description}`,c.personality&&`【性格】\n${c.personality}`,c.scenario&&`【场景】\n${c.scenario}`,wi.length&&`【世界设定】\n${wi.join("\n\n")}`,mask(c)?.text&&`【{{user}}的设定】\n${mask(c).text}`,c.mes_example&&`【对话风格示例】\n${c.mes_example}`].filter(Boolean).join("\n\n");
  const post=[c.post&&c.post.includes("{{original}}")?orig(c.post,after):[after,c.post].filter(Boolean).join("\n")];
- if(S.nai.mode!=="off")post.push(["【插图】在本次回复里画面感最强的位置插入 1 个插图标记，单独成行，格式为 <pic>英文绘图提示词（danbooru 风格标签，逗号分隔）</pic>。标记里只描述此刻画面中的人物外貌、动作、场景和构图。",...hit(S.imgGuide,recent)].join("\n"));
+ if(S.nai.mode!=="off")post.push("【插图】在本次回复里画面感最强的位置插入 1 个插图标记，单独成行，写成 <pic>绘图提示词</pic>。提示词按下面的规则写。\n\n"+drawRules(recent,c));
  const out=[{role:"system",content:macro(sys,c)},...hist.slice(-Math.max(1,p.history)).map(m=>({role:m.role,content:macro(plain(m.text),c)}))];
  const tail=post.filter(Boolean).join("\n\n");if(tail)out.push({role:"system",content:macro(tail,c)});
  return out;
@@ -319,25 +338,32 @@ async function llm(system,user){
  if(!r.ok)throw new Error(`文字接口返回 ${r.status}`);
  const t=(await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g,"").trim();if(!t)throw new Error("文字模型没有返回内容");return t;
 }
-const tagsFor=(text,c)=>llm(["把用户给的内容改写成 NovelAI 绘图提示词。只输出英文 danbooru 风格标签，逗号分隔，不要解释。",...hit(S.imgGuide,text.toLowerCase()),c&&`角色外貌参考：\n${macro(c.description,c).slice(0,1500)}`].filter(Boolean).join("\n\n"),text);
+const tagsFor=async(text,c,before="")=>{
+ const sys=["你负责把故事片段写成 NovelAI 绘图提示词，只输出提示词本身，不要解释。",drawRules(text.toLowerCase(),c),c&&`角色设定参考（只用来判断长相和穿着）：\n${macro(c.description,c).slice(0,3000)}`,before&&`前文（只用来理解场景和穿着，不画它）：\n${before.slice(-1500)}`].filter(Boolean).join("\n\n");
+ const out=await llm(sys,text);
+ const lines=out.replace(/<thinking>[\s\S]*?<\/thinking>/g,"").replace(/```\w*|<\/?pic>|image###|###/g,"").split("\n").map(x=>x.trim()).filter(Boolean);
+ return lines.filter(x=>x.includes("|")).at(-1)||lines.join(", ");
+};
 const fail=(t,e)=>sheet(`<b>${t}</b><p style="overflow-wrap:anywhere">${esc(e instanceof TypeError?"连接不上接口。可能是地址不对、网络不通，或者这个服务不允许网页直接调用。":e.message)}</p><div class="btns"><button class="btn pri" data-a="close">知道了</button></div>`);
 
 /* ---------- NovelAI ---------- */
-async function unzip(buf){
+async function unzip(buf,name){
  const u=new Uint8Array(buf),v=new DataView(buf);let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("返回的不是图片压缩包");
- const cd=v.getUint32(e+16,true),method=v.getUint16(cd+10,true),size=v.getUint32(cd+20,true),lo=v.getUint32(cd+42,true),start=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true);
- const data=u.subarray(start,start+size);
- return new Blob([method?await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer():data],{type:"image/png"});
+ let cd=v.getUint32(e+16,true);
+ if(name)for(;v.getUint32(cd,true)===0x02014b50;cd+=46+v.getUint16(cd+28,true)+v.getUint16(cd+30,true)+v.getUint16(cd+32,true))if(new TextDecoder().decode(u.subarray(cd+46,cd+46+v.getUint16(cd+28,true)))===name)break;
+ const method=v.getUint16(cd+10,true),size=v.getUint32(cd+20,true),lo=v.getUint32(cd+42,true),start=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),data=u.subarray(start,start+size);
+ return new Blob([method?await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer():data],{type:name?"text/xml":"image/png"});
 }
 let drawing="";
 async function nai(prompt,o={}){
  const n=S.nai;if(!n.key)throw new Error("先到 设置 → 生图 填 NovelAI 密钥");if(drawing)throw new Error("上一张还在画，等它画完");
  const art=S.artists.find(a=>a.id===(o.artistId??n.artistId));
- const input=[art?.tags,prompt].filter(Boolean).join(", "),neg=o.negative??n.negative,[width,height]=(o.size||n.size).split("x").map(Number),seed=Math.floor(Math.random()*4294967295);
- const cap=t=>({caption:{base_caption:t,char_captions:[]},use_coords:false,use_order:true});
+ const[base="",...people]=expand(prompt.replace(/image###|###/g,""),o.char);
+ const input=[art?.tags,base,art?.quality||n.quality].filter(Boolean).join(", "),neg=art?.negative||(o.negative??n.negative),[width,height]=(o.size||n.size).split("x").map(Number),seed=Math.floor(Math.random()*4294967295);
+ const cap=(t,list)=>({caption:{base_caption:t,char_captions:list.map(x=>({char_caption:x,centers:[{x:.5,y:.5}]}))},use_coords:false,use_order:true});
  drawing=prompt;
  try{
-  const r=await fetch(n.url.trim().replace(/\/+$/,"")+"/ai/generate-image",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+n.key.trim()},body:JSON.stringify({input,model:n.model,action:"generate",parameters:{params_version:n.model.includes("-5-full")&&!n.model.includes("4-5")?4:3,width,height,scale:+n.scale,sampler:n.sampler,steps:+n.steps,n_samples:1,seed,noise_schedule:"karras",qualityToggle:true,ucPreset:0,cfg_rescale:0,prompt:input,negative_prompt:neg,v4_prompt:cap(input),v4_negative_prompt:cap(neg)}})});
+  const r=await fetch(n.url.trim().replace(/\/+$/,"")+"/ai/generate-image",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+n.key.trim()},body:JSON.stringify({input,model:n.model,action:"generate",parameters:{params_version:n.model.includes("-5-full")&&!n.model.includes("4-5")?4:3,width,height,scale:+n.scale,sampler:n.sampler,steps:+n.steps,n_samples:1,seed,noise_schedule:"karras",qualityToggle:true,ucPreset:3,cfg_rescale:0,prompt:input,negative_prompt:neg,use_coords:false,v4_prompt:cap(input,people),v4_negative_prompt:cap(neg,people.map(()=>""))}})});
   if(!r.ok)throw new Error(`NovelAI 返回 ${r.status}：${(await r.text()).slice(0,200)}`);
   const type=r.headers.get("content-type")||"",blob=type.startsWith("image/")?await r.blob():await unzip(await r.arrayBuffer()),id=uid();
   await putImg(id,blob);return{id,seed};
@@ -345,7 +371,7 @@ async function nai(prompt,o={}){
 }
 async function illustrate(m,p){
  const again=()=>{if(V.name==="chat")render(true)};
- try{const job=nai(p);again();const{id}=await job;if(m.pics?.[p])dropImg(m.pics[p]);(m.pics||={})[p]=id;save()}catch(e){fail("图片没生成出来",e)}
+ try{const job=nai(p,{char:char(V.id)});again();const{id}=await job;if(m.pics?.[p])dropImg(m.pics[p]);(m.pics||={})[p]=id;save()}catch(e){fail("图片没生成出来",e)}
  again();
 }
 const picAt=v=>{const[i,k]=v.split(":").map(Number),m=msgs(char(V.id))[i];return{m,p:[...m.text.matchAll(PIC)][k]}};
@@ -386,7 +412,7 @@ function winSheet(){const c=char(V.id);
  sheet(`<h1 style="margin-bottom:12px">聊天窗</h1>${wins(c).map(w=>`<div class="row" style="align-items:stretch">${row("usewin",esc(w.name),w.id===winKey(c)?"当前":(S.chats[w.id]?.length||0)+" 条",w.id)}<button class="btn" style="margin-bottom:8px" data-a="editwin" data-v="${w.id}">备注</button></div>`).join("")}${row("newwin","＋ 开一个新聊天窗","","","special")}`)}
 function entrySheet(i){const kind=bookKind,e=i<0?{title:"",keys:[],content:"",constant:kind!=="char",on:true,order:100,pos:"before"}:bookRef[i];editing={e,i};
  const isP=kind[0]==="p"&&kind[1]==="_";
- sheet(`<h1>${isP?"预设条目":kind==="img"?"生图指导":kind==="voice"?"语音指导":"世界书条目"}</h1>${field("et","条目名",e.title)}${isP?"":field("ek","触发关键词（用逗号分开）",e.keys.join("，"))}${field("ec","内容",e.content,1)}
+ sheet(`<h1>${isP?"预设条目":kind==="img"?"生图预设条目":kind==="voice"?"语音指导":"世界书条目"}</h1>${field("et","条目名",e.title)}${isP?"":field("ek","触发关键词（用逗号分开）",e.keys.join("，"))}${field("ec","内容",e.content,1)}
  ${isP?`<label class="f" for="ep">位置</label><select class="field" id="ep"><option value="before">聊天记录之前</option><option value="after" ${e.pos==="after"?"selected":""}>聊天记录之后</option></select>`:""}${field("eo","顺序（小的在前）",e.order,0,"number")}
  <label class="check"><input type="checkbox" id="eon" ${e.on?"checked":""}>启用</label>${isP?"":`<label class="check"><input type="checkbox" id="eall" ${e.constant?"checked":""}>常驻（不需要关键词）</label>`}
  <div class="btns"><button class="btn pri" data-a="saveentry">保存</button><button class="btn" data-a="close">取消</button>${i<0?"":`<button class="btn danger" data-a="delentry" data-v="${i}">删除条目</button>`}</div>`);$("#ec").style.minHeight="160px"}
@@ -405,6 +431,7 @@ VIEWS.edit=()=>{const c=char(V.id);if(!c)return VIEWS.home();
  return page(`<h2>外观</h2><div class="lg" style="padding-top:14px;display:flex;gap:16px;flex-wrap:wrap">${pic("charpic","头像",c.avatar)}${pic("cover","首页卡面",c.cover)}${pic("chatbg","聊天背景",c.chatBg,"one")}</div>
  <h2>基本</h2><div class="lg">${line("name","名字（会发给模型）",c.name)}${line("remark","备注名（只给自己看）",c.remark||"")}${line("tags","标签（用逗号分开）",c.tags.join("，"))}</div>
  <h2>设定</h2><div class="lg">${area("description","角色设定",c.description)}${area("personality","性格",c.personality)}${area("scenario","场景",c.scenario)}${area("mes_example","对话示例",c.mes_example)}${area("system_prompt","系统提示词",c.system_prompt)}${area("post","历史后指令",c.post)}${area("notes","创作者备注（不发给模型）",c.notes||"")}</div>
+ <h2>绘图外貌档案</h2><div class="lg">${area("look","固定长相，英文标签（性别、发色发型、瞳色、体型、特征；不写衣服）",c.look||"")}<div class="btns" style="margin-top:8px"><button class="btn pri" data-a="getlook">从角色设定提取</button></div></div>
  <h2>开场白</h2><div class="lg">${area("first_mes","主开场白",c.first_mes)}${c.alts.map((t,i)=>`${area("alt"+i,"备选开场白 "+(i+1),t)}<button class="btn danger" data-a="delalt" data-v="${i}" style="margin-top:6px">删除这条</button>`).join("")}<div class="btns"><button class="btn pri" data-a="addalt">添加备选开场白</button></div></div>
  <h2>绑定</h2><div class="lg">${opt("maskId","面具",[["","跟随默认"],["none","不使用"],...S.masks.map(m=>[m.id,m.name])],c.maskId)}${opt("voiceId","专属音色",[["","未配备"],...S.voices.map(v=>[v.id,v.name])],c.voiceId)}
  <label class="f">额外的世界书</label>${S.books.map(b=>`<label class="check"><input type="checkbox" data-bind="${b.id}" ${b.global||c.bookIds?.includes(b.id)?"checked":""} ${b.global?"disabled":""}>${esc(b.name)}${b.global?"（全局）":""}</label>`).join("")||'<p class="sub">在「设置 → 世界书」里新建后可以绑定。</p>'}</div>
@@ -449,8 +476,8 @@ const leftPage=(x,live)=>x?`<button class="pic" ${live?`data-a="artpic" data-v="
 const rightPage=(x,i)=>x?`<div class="in"><b style="font-size:17px">${esc(x.name)}</b>\n<span class="sub">画师串</span>\n${esc(x.tags)}${x.info?`\n\n<span class="sub">说明</span>\n${esc(x.info)}`:""}\n\n<span class="sub">${i+1} / ${S.artists.length}</span></div>`:"";
 const naiBlock=()=>`<h2>NovelAI</h2><div class="lg"><label class="f" for="f-key">Persistent API Token</label><input class="field" type="password" id="f-key" data-f="key" value="${esc(S.nai.key)}" autocomplete="off">${line("url","接口地址（用中转时改这里）",S.nai.url)}
  ${sel("model","模型",[["nai-diffusion-4-5-full","V4.5 Full"],["nai-diffusion-4-5-curated","V4.5 Curated"],["nai-diffusion-5-full","V5 Full"],["nai-diffusion-4-full","V4 Full"]],S.nai.model)}${sel("size","插图尺寸",SIZES,S.nai.size)}${line("steps","步数",S.nai.steps)}${line("scale","提示词引导值",S.nai.scale)}${sel("sampler","采样器",["k_euler_ancestral","k_euler","k_dpmpp_2s_ancestral","k_dpmpp_2m","k_dpmpp_sde"].map(x=>[x,x]),S.nai.sampler)}
- ${sel("artistId","默认画师串",artists(),S.nai.artistId)}${area("negative","负面提示词",S.nai.negative)}${sel("mode","聊天里的插图",[["off","关：只在我点「配图」时生成"],["manual","回复里带插图位置，点了才生成"],["auto","回复后自动生成（会持续消耗点数）"]],S.nai.mode)}</div>
- ${guide(S.imgGuide,"img","生图指导","写角色固定外貌标签、构图偏好等。写提示词时会参考。")}`;
+ ${sel("artistId","默认画师串",artists(),S.nai.artistId)}${area("quality","质量词（画师串没单独写时用）",S.nai.quality)}${area("negative","负面提示词",S.nai.negative)}${sel("mode","聊天里的插图",[["off","关：只在我点「配图」时生成"],["manual","回复里带插图位置，点了才生成"],["auto","回复后自动生成（会持续消耗点数）"]],S.nai.mode)}</div>
+ ${guide(S.imgGuide,"img","生图预设","写提示词时按顺序带上。可以改、关、加条目；「我的补充」是空着留给你的。")}${row("importdraw","＋ 从文件导入成条目","txt / docx / md","","special")}`;
 VIEWS.art=()=>{const l=S.artists;leafI=Math.max(0,Math.min(leafI,l.length-1));const x=l[leafI];
  return page(`<h2>画师串图鉴</h2>`+(x?`<div class="book" id="book"><div class="page l">${leftPage(x,true)}</div><div class="page r">${rightPage(x,leafI)}</div></div>
  <div class="btns" style="justify-content:space-between"><button class="btn" data-a="flip" data-v="-1" ${leafI?"":"disabled style=opacity:.4"}>‹ 上一页</button><button class="btn" data-a="flip" data-v="1" ${leafI<l.length-1?"":"disabled style=opacity:.4"}>下一页 ›</button></div>
@@ -466,7 +493,7 @@ let sx=null;
 document.addEventListener("pointerdown",e=>{sx=e.target.closest("#book")?e.clientX:null});
 document.addEventListener("pointerup",e=>{if(sx!==null&&Math.abs(e.clientX-sx)>40)flip(e.clientX<sx?1:-1);sx=null});
 function artSheet(id){const x=S.artists.find(x=>x.id===id)||{id:"",name:"",tags:"",info:"",image:""};editing={...x};
- sheet(`<h1>图鉴页</h1>${field("rn","名称",x.name)}${field("rt","画师串",x.tags,1)}${field("ri","说明（适合画什么、参数等）",x.info,1)}
+ sheet(`<h1>图鉴页</h1>${field("rn","名称",x.name)}${field("rt","画师串",x.tags,1)}${field("ri","说明（适合画什么、参数等）",x.info,1)}${field("rq","质量词（留空用默认）",x.quality||"",1)}${field("rg","负面词（留空用默认）",x.negative||"",1)}
  <div class="btns"><button class="btn pri" data-a="saveart">保存</button><button class="btn" data-a="close">取消</button>${x.id?`<button class="btn danger" data-a="delart">撕掉这页</button>`:""}</div>`)}
 
 function apiSheet(){sheet(`<h1 style="margin-bottom:12px">API 钱包</h1>${S.apis.map(a=>`<div class="row">${row("useapi",esc(a.name),a.id===S.apiId?"使用中":esc(a.model),a.id)}<button class="btn" style="margin-bottom:8px" data-a="editapi" data-v="${a.id}">编辑</button></div>`).join("")}<div class="btns"><button class="btn pri" data-a="editapi" data-v="">添加接口</button><button class="btn" data-a="close">完成</button></div>`)}
@@ -474,7 +501,7 @@ function editApi(id){const a=S.apis.find(x=>x.id===id)||{id:"",name:"",url:"",ke
  sheet(`<h1>接口</h1><p class="sub">支持 OpenAI 兼容格式。密钥只存在这台设备的浏览器里。</p>${field("an","备注名",a.name)}${field("au","接口地址（例如 https://api.deepseek.com/v1）",a.url)}${field("ak","密钥",a.key,0,"password")}${field("am","模型名",a.model)}<div id="models"></div>
  <div class="btns"><button class="btn pri" data-a="saveapi">保存</button><button class="btn" data-a="models">拉取模型列表</button><button class="btn" data-a="apis">返回</button>${a.id?`<button class="btn danger" data-a="delapi">删除</button>`:""}</div>`)}
 function noteSheet(id){const list=meTab==="指令"?S.cmds:meTab==="面具"?S.masks:S.extras;const x=list.find(y=>y.id===id)||{id:"",name:"",text:"",avatar:""};editing=x;
- sheet(`<h1>${meTab}</h1>${field("nn",meTab==="面具"?"名字":"标题",x.name)}${field("nt",meTab==="面具"?"设定":"内容",x.text,1)}${meTab==="面具"?`<div class="btns"><button class="btn" data-a="maskpic">${x.avatar?"换头像（已设置）":"选头像"}</button></div><label class="f">绑定角色（和这些角色聊天时自动戴上）</label>${S.chars.map(c=>`<label class="check"><input type="checkbox" class="mb" value="${c.id}" ${x.id&&c.maskId===x.id?"checked":""}>${esc(title(c))}</label>`).join("")||'<p class="sub">还没有角色。</p>'}`:""}
+ sheet(`<h1>${meTab}</h1>${field("nn",meTab==="面具"?"名字":"标题",x.name)}${field("nt",meTab==="面具"?"设定":"内容",x.text,1)}${meTab==="面具"?`${field("nl2","绘图外貌（英文标签）",x.look||"",1)}<div class="btns"><button class="btn" data-a="maskpic">${x.avatar?"换头像（已设置）":"选头像"}</button></div><label class="f">绑定角色（和这些角色聊天时自动戴上）</label>${S.chars.map(c=>`<label class="check"><input type="checkbox" class="mb" value="${c.id}" ${x.id&&c.maskId===x.id?"checked":""}>${esc(title(c))}</label>`).join("")||'<p class="sub">还没有角色。</p>'}`:""}
  <div class="btns"><button class="btn pri" data-a="savenote">保存</button><button class="btn" data-a="close">取消</button>${x.id&&meTab==="面具"?`<button class="btn" data-a="wear">${S.maskId===x.id?"取消默认面具":"设为默认面具"}</button>`:""}${x.id?`<button class="btn danger" data-a="delnote">删除</button>`:""}</div>`)}
 
 /* ---------- 事件 ---------- */
@@ -508,10 +535,17 @@ const A={
  savevoice(){const v=editing,n=val("vn").trim();if(!n)return toast("先填名称");Object.assign(v,{name:n,vid:val("vi").trim(),memo:val("vm")});if(!v.id){v.id=uid();S.voices.push(v)}document.querySelectorAll(".vc").forEach(b=>{const c=char(b.value);if(b.checked)c.voiceId=v.id;else if(c.voiceId===v.id)c.voiceId=""});save();close();render(true)},
  async copyvid(){try{await navigator.clipboard.writeText(editing.vid);toast("已复制")}catch{toast("复制失败，请长按复制")}},
  delvoice(){const id=editing.id;ask("删除这张音色卡？",()=>{S.voices=S.voices.filter(v=>v.id!==id);S.chars.forEach(c=>{if(c.voiceId===id)c.voiceId=""});save();render(true)})},
- goart:()=>go("art"),flip:v=>flip(+v),editart:artSheet,
+ goart:()=>go("art"),
+ importdraw:()=>pickFile(".txt,.md,.docx",async files=>{let ok=0;for(const f of files){try{let t;
+   if(/\.docx$/i.test(f.name)){const x=await(await unzip(await f.arrayBuffer(),"word/document.xml")).text();t=new DOMParser().parseFromString(x.replace(/<\/w:p>|<w:br\/>/g,"\n$&"),"application/xml").documentElement.textContent}else t=await f.text();
+   if(!t.trim())throw 0;S.imgGuide.push({title:f.name.replace(/\.\w+$/,""),content:t.trim(),keys:[],constant:true,on:true,order:100+S.imgGuide.length,pos:"before"});ok++}catch{toast(f.name+" 读不出来")}}
+  if(ok){save();render(true);toast(`导入了 ${ok} 个条目`)}},true),
+ async getlook(){const c=char(V.id);if(!(c.description+c.first_mes).trim())return toast("角色设定是空的");toast("正在提取…");
+  try{const t=await llm("从角色设定里提取这个角色固定不变的长相，输出一行英文 danbooru 标签，逗号分隔：boy 或 girl、发色与发型、瞳色、肤色、身高体型、固定特征。不写衣服、表情、动作、性格。设定没写到的就不编。只输出标签。",`角色名：${c.name}\n${macro(c.description,c).slice(0,6000)}`);c.look=t.replace(/\n+/g,", ");save();if(V.name==="edit"&&V.id===c.id)render(true)}catch(e){fail("没提取出来",e)}},
+flip:v=>flip(+v),editart:artSheet,
  artpic:v=>choose(1200,u=>{S.artists.find(x=>x.id===v).image=u;render(true)}),
  async copyart(){try{await navigator.clipboard.writeText(S.artists[leafI].tags);toast("已复制画师串")}catch{toast("复制失败")}},
- saveart(){const x=editing,n=val("rn").trim();if(!n)return toast("先填名称");Object.assign(x,{name:n,tags:val("rt"),info:val("ri")});const i=S.artists.findIndex(y=>y.id===x.id);if(i<0){x.id=uid();S.artists.push(x);leafI=S.artists.length-1}else S.artists[i]=x;save();close();render(true)},
+ saveart(){const x=editing,n=val("rn").trim();if(!n)return toast("先填名称");Object.assign(x,{name:n,tags:val("rt"),info:val("ri"),quality:val("rq").trim(),negative:val("rg").trim()});const i=S.artists.findIndex(y=>y.id===x.id);if(i<0){x.id=uid();S.artists.push(x);leafI=S.artists.length-1}else S.artists[i]=x;save();close();render(true)},
  delart(){const id=editing.id;ask("撕掉这一页？",()=>{S.artists=S.artists.filter(x=>x.id!==id);save();render(true)})},
  chat:openChat,fav(v){const c=char(v);c.fav=!c.fav;save();render(true)},
  tag(v){Q.tag=v;render()},search(){Q.search=!Q.search;Q.q="";render();$("#q")?.focus()},
@@ -520,11 +554,11 @@ const A={
  pagebg:v=>sheet(`${row("setbg","从相册选一张背景","",v)}${row("rmbg","恢复默认","",v)}`),
  setbg:v=>choose(1600,u=>{S.ui[v]=u;close();render(true)}),rmbg(v){S.ui[v]="";save();close();render(true)},
  mypic:v=>choose(v==="banner"?1600:500,u=>{S.me[v]=u;render(true)}),
- profile:()=>sheet(`<h1>我的资料</h1>${field("pn","名字",S.me.name)}${field("pb","自我介绍",S.me.bio,1)}<div class="btns"><button class="btn pri" data-a="saveme">保存</button></div>`),
- saveme(){S.me.name=val("pn").trim()||"我";S.me.bio=val("pb");save();close();render(true)},
+ profile:()=>sheet(`<h1>我的资料</h1>${field("pn","名字",S.me.name)}${field("pb","自我介绍",S.me.bio,1)}${field("pl","绘图外貌（英文标签，不戴面具时画你用它）",S.me.look||"",1)}<div class="btns"><button class="btn pri" data-a="saveme">保存</button></div>`),
+ saveme(){S.me.name=val("pn").trim()||"我";S.me.bio=val("pb");S.me.look=val("pl").trim();save();close();render(true)},
  metab(v){meTab=v;render(true)},note:noteSheet,
  maskpic:()=>choose(500,u=>{editing.avatar=u;toast("头像已选好，记得保存")}),
- savenote(){const x=editing,n=val("nn").trim();if(!n)return toast("先填标题");x.name=n;x.text=val("nt");if(!x.id){x.id=uid();(meTab==="指令"?S.cmds:meTab==="面具"?S.masks:S.extras).push(x)}if(meTab==="面具")document.querySelectorAll(".mb").forEach(b=>{const c=char(b.value);if(b.checked)c.maskId=x.id;else if(c.maskId===x.id)c.maskId=""});save();close();render(true)},
+ savenote(){const x=editing,n=val("nn").trim();if(!n)return toast("先填标题");x.name=n;x.text=val("nt");if($("#nl2"))x.look=val("nl2").trim();if(!x.id){x.id=uid();(meTab==="指令"?S.cmds:meTab==="面具"?S.masks:S.extras).push(x)}if(meTab==="面具")document.querySelectorAll(".mb").forEach(b=>{const c=char(b.value);if(b.checked)c.maskId=x.id;else if(c.maskId===x.id)c.maskId=""});save();close();render(true)},
  delnote(){const id=editing.id;ask("删除这一条？",()=>{for(const k of["cmds","masks","extras"])S[k]=S[k].filter(y=>y.id!==id);if(S.maskId===id)S.maskId="";S.chars.forEach(c=>{if(c.maskId===id)c.maskId=""});save();render(true)})},
  wear(){S.maskId=S.maskId===editing.id?"":editing.id;save();close();render(true)},
  chatset:chatSheet,
@@ -549,7 +583,7 @@ const A={
  speak(v){const c=char(V.id);let t=plain(macro(msgs(c)[v].text,c));if(S.mm.quotes)t=(t.match(/“[^”]*”|「[^」]*」|"[^"]*"/g)||[]).join("\n")||t;say(t.replace(/\*/g,""),S.voices.find(x=>x.id===c.voiceId)?.vid||S.mm.voice)},
  async illus(v){const c=char(V.id),m=msgs(c)[v],part=picked&&+picked.i===+v?picked.text:"";picked="";
   sheet(`<p>正在把${part?"选中的文字":"这条消息"}写成提示词…</p>`);
-  try{const p=await tagsFor(part||plain(m.text),c);editing={m,part};sheet(`<h1>配图</h1>${field("ip","提示词（可以改）",p,1)}<div class="btns"><button class="btn pri" data-a="insertpic">插入并生成</button><button class="btn" data-a="close">取消</button></div>`)}catch(e){fail("提示词没写出来",e)}},
+  try{const p=await tagsFor(part||plain(m.text),c,msgs(c).slice(Math.max(0,v-2),+v).map(x=>plain(x.text)).join("\n"));editing={m,part};sheet(`<h1>配图</h1>${field("ip","提示词（可以改）",p,1)}<div class="btns"><button class="btn pri" data-a="insertpic">插入并生成</button><button class="btn" data-a="close">取消</button></div>`)}catch(e){fail("提示词没写出来",e)}},
  insertpic(){const{m,part}=editing,p=val("ip").trim().replace(/<\/?pic>/g,"");if(!p)return;let at=m.text.length;const f=part?m.text.indexOf(part.split("\n").at(-1)):-1;if(f>=0){const n=m.text.indexOf("\n",f+part.split("\n").at(-1).length);if(n>=0)at=n}
   m.text=m.text.slice(0,at)+`\n<pic>${p}</pic>`+m.text.slice(at);save();close();illustrate(m,p)},
  drawpic(v){const{m,p}=picAt(v);illustrate(m,p[1].trim())},
