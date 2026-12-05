@@ -6,6 +6,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>小角落</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#fcf7f2">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#fcf7f2;--bg0:rgba(252,247,242,0);--bgs:rgba(252,247,242,.92);--text:#4a3b3e;--sub:#76646a;--pink:#f6c9d2;--pinkt:#9c4960;--green:#d3e6cc;--greent:#4a6b4c;--cream:#fbedc4;--glass:rgba(255,255,255,.58);--shine:rgba(255,255,255,.95);--line:rgba(120,90,95,.12);--shadow:0 8px 24px rgba(150,105,110,.12);--blob:1;--danger:#a8343f;--dbg:rgba(214,80,95,.11);--dline:rgba(190,60,75,.25);--quote:#a24d68;--paper:#fffdf9;color-scheme:light}
@@ -195,7 +199,7 @@ let V={name:"home",id:""},Q={tag:"全部",section:"全部角色",q:"",search:fal
 function go(name,id="",push=true){close();V={name,id};if(push)history.pushState(V,"");render()}
 addEventListener("popstate",e=>{close();V=e.state||{name:"home",id:""};render()});
 const dark=matchMedia("(prefers-color-scheme: dark)");
-function theme(){const t=S.ui.theme;document.documentElement.dataset.theme=t==="auto"?(dark.matches?"dark":"light"):t}
+function theme(){const t=S.ui.theme;document.documentElement.dataset.theme=t==="auto"?(dark.matches?"dark":"light"):t;document.querySelector("meta[name=theme-color]").content=document.documentElement.dataset.theme==="dark"?"#0b0b0e":"#fcf7f2"}
 dark.addEventListener("change",theme);
 const char=id=>S.chars.find(c=>c.id===id);
 const title=c=>c.remark||c.name;
@@ -614,6 +618,7 @@ document.addEventListener("input",e=>{const t=e.target;
  if(t.id==="font"){S.ui.font=+t.value;$("#msgs").style.fontSize=t.value+"px";save()}});
 
 (async()=>{idb=await openDB();const old=await load();if(old)S={...structuredClone(DEF),...old,ui:{...DEF.ui,...old.ui}};migrate();history.replaceState(V,"");render();if(!idb)toast("这个打开方式无法保存数据，关掉后会丢失");navigator.storage?.persist?.().catch(()=>{})})();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
