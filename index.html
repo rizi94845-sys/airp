@@ -82,6 +82,7 @@ h2{font-size:15px;margin:20px 4px 8px}
 .msgs{padding:calc(88px + env(safe-area-inset-top)) 18px 130px;display:flex;flex-direction:column;gap:30px;line-height:1.85}
 .who{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;font-weight:500}.who .ava{width:34px;height:34px}
 .body{white-space:pre-wrap;overflow-wrap:anywhere}.body em{color:var(--sub);font-style:normal}
+.fx{display:block;width:100%;border:0;background:transparent;color-scheme:light;margin:6px 0}.fxon{display:block;font-size:12px;margin:2px 0 6px}
 .acts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--sub);margin-top:6px}.acts button{min-height:32px}
 .bar{position:absolute;left:0;right:0;bottom:0;padding:0 12px calc(18px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}.bar>.row{align-items:flex-end;gap:8px}
 .panel{margin-top:10px;max-height:240px;overflow-y:auto;border-radius:20px;padding:14px 8px;background:var(--bgs)}
@@ -179,7 +180,7 @@ async function pngText(buf){
  return out;
 }
 const decode=t=>{t=t.trim();if(t[0]==="{")return JSON.parse(t);return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0))))};
-const blank=()=>({id:uid(),name:"",avatar:"",cover:"",chatBg:"",tags:[],fav:false,description:"",personality:"",scenario:"",first_mes:"",alts:[],mes_example:"",system_prompt:"",post:"",book:[],look:"",added:Date.now(),remark:"",notes:"",maskId:"",voiceId:"",bookIds:[]});
+const blank=()=>({id:uid(),name:"",avatar:"",cover:"",chatBg:"",tags:[],fav:false,description:"",personality:"",scenario:"",first_mes:"",alts:[],mes_example:"",system_prompt:"",post:"",book:[],look:"",added:Date.now(),remark:"",notes:"",maskId:"",voiceId:"",bookIds:[],regex:[],js:false});
 function fromCard(j){
  const d=j.data&&typeof j.data==="object"?j.data:j;
  if(!d.name&&!d.description&&!d.first_mes)throw new Error("这个文件里没有角色卡内容");
@@ -187,7 +188,7 @@ function fromCard(j){
  return Object.assign(blank(),{name:String(d.name||"未命名"),tags:(Array.isArray(d.tags)?d.tags:[]).map(String),
   description:d.description||"",personality:d.personality||"",scenario:d.scenario||"",first_mes:d.first_mes||"",alts:d.alternate_greetings||[],
   mes_example:d.mes_example||"",system_prompt:d.system_prompt||"",notes:d.creator_notes||"",post:d.post_history_instructions||"",
-  book:toEntries(entries)});
+  book:toEntries(entries),regex:normRx(d.extensions?.regex_scripts)});
 }
 const toEntries=l=>Object.values(l||{}).map(e=>({title:e.comment||e.name||[].concat(e.keys||e.key||[]).join("、")||"条目",keys:[].concat(e.keys||e.key||[]),content:e.content||"",constant:!!e.constant,on:e.enabled!==false&&!e.disable,order:e.insertion_order??e.order??100}));
 async function readCard(f){
@@ -230,6 +231,11 @@ function cardsHTML(){
  if(!list.length)return `<div style="text-align:center;margin-top:60px"><p class="sub">${S.chars.length?"没有找到角色":"这里还没有角色"}</p>${S.chars.length?"":`<button class="btn pri" data-a="import">导入酒馆角色卡</button>`}</div>`;
  return `<div class="grid">${list.map(c=>`<div class="card pic" style='${bg(c.cover||c.avatar)}'><button class="open" data-a="chat" data-v="${c.id}" aria-label="和${esc(title(c))}聊天">${c.cover||c.avatar?"":esc([...title(c)][0]||"?")}</button><div class="lab glass"><span>${esc(title(c))}</span><button class="icon" data-a="fav" data-v="${c.id}" aria-label="收藏" aria-pressed="${c.fav}" style="width:40px;color:var(--pinkt)"><svg viewBox="0 0 24 24" style="width:19px;fill:${c.fav?"currentColor":"none"}"><path d="${P.star}"/></svg></button></div></div>`).join("")}</div>`;
 }
+const when=t=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toTimeString().slice(0,5):`${d.getMonth()+1}月${d.getDate()}日`};
+function recentHTML(){
+ const list=S.chars.flatMap(c=>wins(c).map(w=>({c,w,l:S.chats[w.id]||[]}))).filter(x=>x.l.some(m=>m.role==="user")).sort((a,b)=>b.l.at(-1).t-a.l.at(-1).t).slice(0,30);
+ return list.map(({c,w,l})=>`<button data-a="openwin" data-v="${c.id}:${w.id}" style="flex:none;height:auto;display:flex;align-items:center;gap:10px;padding:8px 10px">${ava(c.avatar,title(c))}<span class="grow" style="line-height:1.4"><span class="row"><b class="grow cut" style="font-weight:500">${esc(title(c))}</b><span class="sub" style="font-size:11px">${when(l.at(-1).t)}</span></span><span class="sub cut" style="display:block;font-size:12px">${esc(w.name)} · ${esc(snip(l.at(-1),c).slice(0,40))}</span></span></button>`).join("")||'<p class="sub" style="padding:0 12px">发过消息的聊天会出现在这里。</p>';
+}
 const VIEWS={
 home(){const tags=["全部",...new Set(S.chars.flatMap(c=>c.tags))].slice(0,20);
  return `${pageBg(S.ui.homeBg)}<div class="scroll"><div class="wrap" id="cards" style="padding:calc(${Q.search?170:122}px + env(safe-area-inset-top)) 14px 100px">${cardsHTML()}</div></div>
@@ -240,7 +246,7 @@ msg(){const last=c=>allMsgs(c).sort((a,b)=>a.t-b.t).at(-1);const rows=S.chars.fi
  return `${pageBg(S.ui.msgBg)}<div class="scroll" id="scroll"><div class="wrap" style="padding:calc(72px + env(safe-area-inset-top)) 18px 100px">
  <div style="display:flex;align-items:flex-end;gap:10px;margin:14px 4px 22px"><h1 style="font-size:44px;font-weight:500;line-height:1.2">Message</h1><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C3 10 10 4 21 4c0 10-6 17-17 16z" fill="var(--green)"/><path d="M4 20L15 9" stroke="var(--greent)" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></div>
  ${Q.msearch?`<input class="field" id="mq" aria-label="搜索消息" placeholder="搜索角色" value="${esc(Q.mq||"")}">`:""}
- <div id="rows">${rows.map(c=>`<button data-a="chat" data-v="${c.id}" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left">${ava(c.avatar,title(c),"m56")}<span class="grow" style="display:flex;align-items:center;gap:8px;padding:28px 0;border-bottom:1px solid var(--line)"><span style="font-size:16px;font-weight:500;white-space:nowrap">${esc(title(c))}</span><span style="width:4px;height:4px;flex:none;border-radius:50%;background:var(--greent)"></span><span class="grow cut" style="font-size:13px;color:var(--greent)">${esc(macro(plain(last(c).text),c).slice(0,60))}</span></span></button>`).join("")||`<p class="sub">还没有聊天。去首页点一个角色吧。</p>`}</div></div></div>
+ <div id="rows">${rows.map(c=>`<button data-a="chat" data-v="${c.id}" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left">${ava(c.avatar,title(c),"m56")}<span class="grow" style="display:flex;align-items:center;gap:8px;padding:28px 0;border-bottom:1px solid var(--line)"><span style="font-size:16px;font-weight:500;white-space:nowrap">${esc(title(c))}</span><span style="width:4px;height:4px;flex:none;border-radius:50%;background:var(--greent)"></span><span class="grow cut" style="font-size:13px;color:var(--greent)">${esc(snip(last(c),c).slice(0,60))}</span></span></button>`).join("")||`<p class="sub">还没有聊天。去首页点一个角色吧。</p>`}</div></div></div>
  <div class="top"><div class="row"><span class="grow"></span>${icon("image","pagebg","更换本页背景",'data-v="msgBg"')}${icon("search","msearch","搜索消息")}</div></div>${nav("msg")}`},
 me(){const list=meTab==="指令"?S.cmds:meTab==="面具"?S.masks:S.extras;
  return `${pageBg(S.ui.meBg)}<div class="scroll"><div class="wrap" style="padding-bottom:100px">
@@ -270,19 +276,110 @@ chat(){const c=char(V.id);if(!c)return VIEWS.home();wins(c);const back=c.chatBg|
 const fmt=t=>esc(t).replace(/(“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|&quot;(?:(?!&quot;)[^\n])*&quot;)|(\*[^*\n]+\*|（[^）\n]*）)/g,(m,q,a)=>q?`<span class="q">${q}</span>`:`<em>${a[0]==="*"?a.slice(1,-1):a}</em>`);
 const PIC=/<pic>([\s\S]*?)<\/pic>/g;
 const plain=t=>String(t).replace(PIC,"").replace(/<pic>[\s\S]*$/,"").replace(/\n{3,}/g,"\n\n").trim();
+/* ---------- 美化：酒馆正则 + 隔离渲染 ---------- */
+const normRx=l=>[].concat(l||[]).filter(r=>r&&typeof r.findRegex==="string").map(r=>({scriptName:String(r.scriptName||"未命名正则"),findRegex:r.findRegex,replaceString:String(r.replaceString??""),trimStrings:[].concat(r.trimStrings||[]).map(String),placement:[].concat(r.placement??[2]).map(Number),disabled:!!r.disabled,markdownOnly:!!r.markdownOnly,promptOnly:!!r.promptOnly,minDepth:r.minDepth??null,maxDepth:r.maxDepth??null,substituteRegex:+r.substituteRegex||0}));
+function toRe(r,c){
+ let s=r.findRegex;if(!s)return null;
+ if(r.substituteRegex)s=s.replace(/\{\{(char|user)\}\}/gi,(m,k)=>{const v=macro(m,c);return r.substituteRegex===2?v.replace(/[.*+?^${}()|[\]\\\/]/g,"\\$&"):v});
+ const x=/^\/([\s\S]*)\/([a-z]*)$/.exec(s);try{return x?new RegExp(x[1],x[2]):new RegExp(s)}catch{return null}
+}
+function applyRx(text,c,role,mode,depth){
+ for(const r of c.regex||[]){
+  if(r.disabled||!r.placement.includes(role==="user"?1:2))continue;
+  if(mode==="show"?r.promptOnly&&!r.markdownOnly:r.markdownOnly&&!r.promptOnly)continue;
+  if((r.minDepth!==null&&r.minDepth>=0&&depth<r.minDepth)||(r.maxDepth!==null&&r.maxDepth>=0&&depth>r.maxDepth))continue;
+  const re=toRe(r,c);if(!re)continue;
+  text=text.replace(re,(...a)=>{
+   const groups=typeof a.at(-1)==="object"?a.pop():null;a.splice(-2);
+   const cut=v=>r.trimStrings.reduce((s,t)=>t?s.split(macro(t,c)).join(""):s,v??"");
+   return macro(r.replaceString.replace(/\{\{match\}\}/gi,"$0").replace(/\$(\d+)|\$<([^>]+)>/g,(m,n,k)=>cut(n!==undefined?a[+n]:groups?.[k])),c);
+  });
+ }
+ return text;
+}
+const BLOCK=/<(div|details|table|section|article|ul|ol|center|svg|fieldset|marquee|blockquote|p|h[1-6])\b[^>]*>/i;
+function blocks(s){
+ const css=(s.match(/<style\b[\s\S]*?<\/style>/gi)||[]).join("");s=s.replace(/<style\b[\s\S]*?<\/style>/gi,"");
+ const out=[];let m;
+ while((m=BLOCK.exec(s))){
+  const tag=new RegExp(`<(/?)${m[1]}\\b[^>]*>`,"gi");tag.lastIndex=m.index;let depth=0,end=s.length,t;
+  while((t=tag.exec(s))){if(t[1])depth--;else if(!t[0].endsWith("/>"))depth++;if(depth<=0){end=tag.lastIndex;break}}
+  const before=s.slice(0,m.index);let html=s.slice(m.index,end);
+  if(!/<(script|pre|style)\b/i.test(html))html=html.replace(/([^>\s])[ \t]*\n(?=[ \t]*[^<\s])/g,"$1<br>");
+  if(before.trim()||!out.length){if(before.trim())out.push({text:before});out.push({html:css+html})}else out.at(-1).html+=html;
+  s=s.slice(end);
+ }
+ if(s.trim())out.push({text:s});
+ return out;
+}
+function segments(s){
+ const out=[],walk=(str,re,pick,next)=>{let at=0;for(const m of str.matchAll(re)){const html=pick(m);if(html===null)continue;next(str.slice(at,m.index));out.push({html});at=m.index+m[0].length}next(str.slice(at))};
+ walk(s,/```[^\n`]*\n([\s\S]*?)```/g,m=>/<(!doctype html|html|head|body|div|style|details|table|section|svg)\b/i.test(m[1])?m[1]:null,
+  a=>walk(a,/<!DOCTYPE html[\s\S]*?<\/html\s*>|<html\b[\s\S]*?<\/html\s*>/gi,m=>m[0],b=>{if(b.trim())out.push(...blocks(b))}));
+ return out;
+}
+function rich(s){
+ const keep=[],hold=t=>`\u0001${keep.push(t)-1}\u0002`;
+ s=s.replace(/<br\s*\/?>/gi,()=>hold("<br>")).replace(/<(\/?)(b|i|u|s|small|strong)>/gi,m=>hold(m.toLowerCase()))
+  .replace(/<(font|span)\s+(?:color=|style=)["']?(?:color\s*:\s*)?(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})\s*;?["']?\s*>/g,(m,t,col)=>hold(`<span style="color:${col}">`))
+  .replace(/<\/(font|span)>/gi,()=>hold("</span>"));
+ return fmt(s.replace(/^\s*\n|\n\s*$/g,"")).replace(/\u0001(\d+)\u0002/g,(m,i)=>keep[i]??"");
+}
+const fxH=new Map();let stickUntil=0;
+const hashOf=s=>{let h=0;for(let i=0;i<s.length;i++)h=Math.imul(h,31)+s.charCodeAt(i)|0;return s.length+"_"+h};
+function frameDoc(html,c){
+ const nonce=uid()+uid(),color=getComputedStyle(document.body).color;
+ html=html.replace(/<!doctype[^>]*>/i,"").replace(/<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]*>/gi,"").replace(/(\d+(?:\.\d+)?)[dsl]?vh\b/g,(m,n)=>Math.round(n*innerHeight/100)+"px");
+ const csp=(c.js?"":`script-src 'nonce-${nonce}'; `)+"connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'";
+ const shim=c.js?`window.getChatMessages=async()=>[{swipes:Array.from({length:${1+c.alts.length}},(_,i)=>String(i))}];window.setChatMessage=async(m,id,o)=>{if(+id===0&&o)parent.postMessage({corner:"swipe",i:o.swipe_id},"*")};window.setChatMessages=async l=>{const x=[].concat(l)[0];if(x&&x.message_id===0)parent.postMessage({corner:"swipe",i:x.swipe_id},"*")};window.triggerSlash=async()=>{};`:"";
+ return `<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><script nonce="${nonce}">${shim}(()=>{let last=-1;const send=()=>{const b=document.body;if(!b)return;const s=getComputedStyle(b),h=Math.ceil(Math.max(b.getBoundingClientRect().height+parseFloat(s.marginTop)+parseFloat(s.marginBottom),b.scrollHeight));if(Math.abs(h-last)>1){last=h;parent.postMessage({corner:"h",h},"*")}};addEventListener("DOMContentLoaded",()=>{new ResizeObserver(send).observe(document.body);send()});addEventListener("load",send);setInterval(send,700)})()<\/script><style>:root{color-scheme:light}html,body{margin:0;padding:0;background:transparent}body{display:flow-root;color:${color};font:${+S.ui.font}px/1.7 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%}</style>${html}<style>html,body{height:auto!important}</style>`;
+}
+function frame(html,c){
+ const k=hashOf(html+(c.js?1:0));
+ const need=!c.js&&/<script\b|<[^>]+\son[a-z]+\s*=/i.test(html);
+ return `<iframe class="fx" sandbox="allow-scripts" title="美化内容" data-k="${k}" style="height:${fxH.get(k)??60}px" srcdoc="${esc(frameDoc(html,c))}"></iframe>${need?'<button class="btn fxon" data-a="json">这块要运行脚本才完整 · 开启</button>':""}`;
+}
+const depthOf=(c,i)=>Math.max(0,msgs(c).length-1-i);
+function textOnly(text,c,role,depth){return segments(applyRx(macro(plain(text),c),c,role,"show",depth)).filter(x=>x.text).map(x=>x.text.replace(/<[^<>]*>/g,"")).join("\n").trim()}
+const snip=(m,c)=>textOnly(m.text,c,m.role,0).replace(/\s+/g," ")||"[美化页面]";
 function bodyHTML(m,c,i){
- const parts=m.text.replace(/<pic>(?![\s\S]*<\/pic>)[\s\S]*$/,"").split(PIC);
- return parts.map((t,k)=>{if(k%2===0){const s=macro(t,c).replace(/^\n+|\n+$/g,"");return fmt(s)}
+ const live=!!busy&&busy.id===c.id&&m.role==="assistant"&&i===msgs(c).length-1;
+ let t=m.text.replace(/<pic>(?![\s\S]*<\/pic>)[\s\S]*$/,""),waiting=false;
+ if(live){const k=t.search(c.regex?.some(r=>!r.disabled)?/<(?!\/?(?:pic|br|b|i|u|s|small|strong|font|span)\b)[^\s<>\/=!][^<>\n]{0,40}>|```|<!doctype/i:/```html|<!doctype/i);if(k>=0){t=t.slice(0,k);waiting=true}}
+ t=applyRx(macro(t,c),c,m.role,"show",depthOf(c,i));
+ const out=t.split(PIC).map((t,k)=>{if(k%2===0)return segments(t).map(x=>x.html?frame(x.html,c):rich(x.text)).join("");
   const p=t.trim(),id=m.pics?.[p],v=`${i}:${(k-1)/2}`;
   return `<span class="picbox">${id?`<img data-img="${id}" alt="插图">`:""}<button class="btn ${id?"":"pri"}" data-a="drawpic" data-v="${v}">${drawing===p?"生成中…":id?"重画":"生成图片"}</button><button class="btn" data-a="picprompt" data-v="${v}">提示词</button></span>`}).join("");
+ if(waiting)return out+(out?"\n":"")+"<em>正在生成美化部分…</em>";
+ return out||(live?"<em>正在写…</em>":"<em>空白开场，直接在下面写开头</em>");
 }
+addEventListener("message",e=>{const d=e.data;if(!d||typeof d!=="object")return;
+ const f=[...document.querySelectorAll("iframe.fx")].find(f=>f.contentWindow===e.source);if(!f)return;
+ if(d.corner==="h"){const h=Math.min(8000,Math.max(0,+d.h||0));fxH.set(f.dataset.k,h);f.style.height=h+"px";const s=$("#scroll");if(s&&Date.now()<stickUntil)s.scrollTop=s.scrollHeight}
+ if(d.corner==="swipe"&&V.name==="chat"){const c=char(V.id),l=msgs(c),all=[c.first_mes,...c.alts];
+  if(!c.js||f.closest(".body")?.dataset.v!=="0"||!Number.isInteger(d.i)||d.i<0||d.i>=all.length)return;
+  if(l.length>1)return toast("已经聊起来了，换开场白请新开一个聊天窗");
+  l[0].text=all[d.i];save();render()}
+});
+for(const t of["pointerdown","wheel","touchstart"])document.addEventListener(t,()=>{stickUntil=0},{passive:true});
+function rxSheet(i){const c=char(V.id),r=i<0?normRx({findRegex:"",scriptName:"",markdownOnly:true})[0]:c.regex[i];editing={r,i};
+ if(i<0)r.scriptName="";
+ const mode=r.markdownOnly&&!r.promptOnly?"show":r.promptOnly&&!r.markdownOnly?"send":"both";
+ const box=(id,l,on)=>`<label class="check"><input type="checkbox" id="${id}" ${on?"checked":""}>${l}</label>`;
+ sheet(`<h1>正则美化</h1>${field("rn","名字",r.scriptName)}${field("rf","查找（正则）",r.findRegex,1)}${field("rr","替换成",r.replaceString,1)}
+ <label class="f" for="rm">作用范围</label><select class="field" id="rm">${[["show","只改显示"],["send","只改发给模型的内容"],["both","两边都改"]].map(([v,t])=>`<option value="${v}" ${v===mode?"selected":""}>${t}</option>`).join("")}</select>
+ ${box("rai","用在角色回复和开场白",r.placement.includes(2))}${box("ru","用在我发的消息",r.placement.includes(1))}${field("rmin","最小深度（0 是最新一条，留空不限）",r.minDepth??"",0,"number")}${field("rmax","最大深度（留空不限）",r.maxDepth??"",0,"number")}${box("ron","启用",!r.disabled)}
+ <div class="btns"><button class="btn pri" data-a="saverx">保存</button><button class="btn" data-a="close">取消</button>${i<0?"":'<button class="btn danger" data-a="delrx">删除</button>'}</div>`)}
+const rxList=c=>`<h2>正则美化</h2><div class="lg"><label class="check"><input type="checkbox" data-f="js" ${c.js?"checked":""}>运行这张卡自带的脚本</label><p class="sub">点击切换页签这类美化需要开。脚本关在隔离的小框里，读不到密钥和其他聊天记录，但能联网，也看得到框里显示的内容。只给信得过的卡开。</p></div>
+ ${(c.regex||[]).map((r,i)=>row("rx",esc(r.scriptName),(r.disabled?"已关 · ":"")+(toRe(r,c)?r.markdownOnly&&!r.promptOnly?"只改显示":r.promptOnly&&!r.markdownOnly?"只改发送":"两边":"写法有误"),i)).join("")}${row("rx","＋ 添加正则","",-1,"special")}${row("rximport","导入正则文件","JSON","","special")}${row("rxfill","从卡文件补充正则","PNG / JSON","","special")}`;
+function addRx(c,list){c.regex||=[];for(const r of list){const k=c.regex.findIndex(x=>x.scriptName===r.scriptName);k<0?c.regex.push(r):c.regex[k]=r}save();render(true);toast(list.length?`加入了 ${list.length} 条正则`:"这个文件里没有正则")}
 function msgsHTML(c){const l=msgs(c);return l.map((m,i)=>{const u=m.role==="user",last=i===l.length-1,greet=i===0&&!u&&l.length===1&&c.alts.length;
- return `<div><div class="who"><button data-a="${u?"userpic":"charpic"}" aria-label="更换头像">${u?ava(uava(c),uname(c)):ava(c.avatar,title(c))}</button>${esc(u?uname(c):title(c))}</div><div class="body" data-a="msgacts" data-v="${i}">${bodyHTML(m,c,i)||'<em>正在写…</em>'}</div>
+ return `<div><div class="who"><button data-a="${u?"userpic":"charpic"}" aria-label="更换头像">${u?ava(uava(c),uname(c)):ava(c.avatar,title(c))}</button><span class="grow" data-a="msgacts" data-v="${i}">${esc(u?uname(c):title(c))}</span></div><div class="body" data-a="msgacts" data-v="${i}">${bodyHTML(m,c,i)}</div>
  <div class="acts" ${(last&&!busy)?"":"hidden"} id="acts${i}">${greet?`<button data-a="swipe">换一个开场白</button>`:""}${u?"":`<button data-a="speak" data-v="${i}">朗读</button>`}<button data-a="illus" data-v="${i}">配图</button><button data-a="copy" data-v="${i}">复制</button><button data-a="edit" data-v="${i}">编辑</button>${!u&&i>0?`<button data-a="regen">重新生成</button>`:""}<button class="danger" data-a="del" data-v="${i}">删除</button></div></div>`}).join("")}
-function render(keep){theme();const old=$("#scroll"),pos=old?.scrollTop,draft=$("#input")?.value;
+function render(keep){theme();const old=$("#scroll"),pos=old?.scrollTop,oldGap=old?old.scrollHeight-old.scrollTop-old.clientHeight:0,draft=$("#input")?.value;
  $("#app").innerHTML=VIEWS[V.name]();
  const big=$(".ava.big");if(big)Object.assign(big.style,{width:"92px",height:"92px",fontSize:"26px"});
- const s=$("#scroll");if(s)s.scrollTop=keep?pos:V.name==="chat"?s.scrollHeight:0;if(keep&&draft&&$("#input"))$("#input").value=draft;hydrate()}
+ const s=$("#scroll");if(s){const chat=V.name==="chat",long=chat&&msgs(char(V.id)||{}).length>1,low=keep&&chat&&old&&oldGap<80;s.scrollTop=keep?pos:long?s.scrollHeight:0;stickUntil=chat&&(low||(!keep&&long))?Date.now()+2500:0}if(keep&&draft&&$("#input"))$("#input").value=draft;hydrate()}
 
 /* ---------- 对话与 API ---------- */
 function greet(c){const k=winKey(c);if(!S.chats[k]?.length){S.chats[k]=c.first_mes?[{role:"assistant",text:c.first_mes,t:Date.now()}]:[];save()}}
@@ -306,7 +403,7 @@ function buildMessages(c,hist){
  const sys=[main,c.description&&`【角色设定】\n${c.description}`,c.personality&&`【性格】\n${c.personality}`,c.scenario&&`【场景】\n${c.scenario}`,wi.length&&`【世界设定】\n${wi.join("\n\n")}`,mask(c)?.text&&`【{{user}}的设定】\n${mask(c).text}`,c.mes_example&&`【对话风格示例】\n${c.mes_example}`].filter(Boolean).join("\n\n");
  const post=[c.post&&c.post.includes("{{original}}")?orig(c.post,after):[after,c.post].filter(Boolean).join("\n")];
  if(S.nai.mode!=="off")post.push("【插图】在本次回复里画面感最强的位置插入 1 个插图标记，单独成行，写成 <pic>绘图提示词</pic>。提示词按下面的规则写。\n\n"+drawRules(recent,c));
- const out=[{role:"system",content:macro(sys,c)},...hist.slice(-Math.max(1,p.history)).map(m=>({role:m.role,content:macro(plain(m.text),c)}))];
+ const out=[{role:"system",content:macro(sys,c)},...hist.slice(-Math.max(1,p.history)).map((m,k,l)=>{let t=plain(m.text);if(m===hist[0]&&m.role==="assistant")t=t.replace(/```[^\n]*\n\s*<(?:!doctype|html)[\s\S]*?```|<!doctype html[\s\S]*?<\/html\s*>/gi,"");return{role:m.role,content:applyRx(macro(t,c),c,m.role,"send",l.length-1-k).trim()}}).filter(m=>m.content)];
  const tail=post.filter(Boolean).join("\n\n");if(tail)out.push({role:"system",content:macro(tail,c)});
  return out;
 }
@@ -436,6 +533,7 @@ VIEWS.edit=()=>{const c=char(V.id);if(!c)return VIEWS.home();
  <h2>绑定</h2><div class="lg">${opt("maskId","面具",[["","跟随默认"],["none","不使用"],...S.masks.map(m=>[m.id,m.name])],c.maskId)}${opt("voiceId","专属音色",[["","未配备"],...S.voices.map(v=>[v.id,v.name])],c.voiceId)}
  <label class="f">额外的世界书</label>${S.books.map(b=>`<label class="check"><input type="checkbox" data-bind="${b.id}" ${b.global||c.bookIds?.includes(b.id)?"checked":""} ${b.global?"disabled":""}>${esc(b.name)}${b.global?"（全局）":""}</label>`).join("")||'<p class="sub">在「设置 → 世界书」里新建后可以绑定。</p>'}</div>
  <h2>角色世界书</h2>${entryList(c.book,"char")}
+ ${rxList(c)}
  <div style="margin-top:28px">${row("delchar","删除这个角色","","","danger")}</div>`,"编辑角色卡")};
 
 VIEWS.books=()=>page(`${S.books.map(b=>row("gobook",esc(b.name),`${b.entries.length} 条${b.global?" · 全局":""}`,b.id)).join("")}${row("newbook","＋ 新建世界书","","","special")}${row("importbook","＋ 导入世界书文件","JSON","","special")}
@@ -549,7 +647,8 @@ flip:v=>flip(+v),editart:artSheet,
  delart(){const id=editing.id;ask("撕掉这一页？",()=>{S.artists=S.artists.filter(x=>x.id!==id);save();render(true)})},
  chat:openChat,fav(v){const c=char(v);c.fav=!c.fav;save();render(true)},
  tag(v){Q.tag=v;render()},search(){Q.search=!Q.search;Q.q="";render();$("#q")?.focus()},
- drawer:()=>{$("#over").innerHTML=`<div class="veil" data-a="veil"><div class="drawer"><b style="font-size:19px;padding:0 12px 12px">我的角色</b>${["全部角色","最近聊过","收藏夹"].map(s=>`<button class="${Q.section===s?"on":""}" data-a="section" data-v="${s}">${s}</button>`).join("")}</div></div>`},
+ drawer:()=>{$("#over").innerHTML=`<div class="veil" data-a="veil"><div class="drawer" style="width:min(300px,84vw);overflow-y:auto;padding-left:14px;padding-right:14px"><b style="font-size:19px;padding:0 12px 12px">我的角色</b>${["全部角色","收藏夹"].map(s=>`<button class="${Q.section===s?"on":""}" style="flex:none" data-a="section" data-v="${s}">${s}</button>`).join("")}<b class="sub" style="padding:16px 12px 4px">最近聊过</b>${recentHTML()}</div></div>`},
+ openwin(v){const[cid,wid]=v.split(":"),c=char(cid);if(busy&&busy.id!==cid)busy.abort();c.win=wid;save();openChat(cid)},
  section(v){Q.section=v;close();render()},
  pagebg:v=>sheet(`${row("setbg","从相册选一张背景","",v)}${row("rmbg","恢复默认","",v)}`),
  setbg:v=>choose(1600,u=>{S.ui[v]=u;close();render(true)}),rmbg(v){S.ui[v]="";save();close();render(true)},
@@ -580,7 +679,7 @@ flip:v=>flip(+v),editart:artSheet,
  extrahere:v=>runExtra(v,false),extranew:v=>runExtra(v,true),
  lastillus(){const l=msgs(char(V.id));if(l.length)A.illus(l.length-1)},
  lastspeak(){const l=msgs(char(V.id)),i=l.map(m=>m.role).lastIndexOf("assistant");if(i>=0)A.speak(i)},
- speak(v){const c=char(V.id);let t=plain(macro(msgs(c)[v].text,c));if(S.mm.quotes)t=(t.match(/“[^”]*”|「[^」]*」|"[^"]*"/g)||[]).join("\n")||t;say(t.replace(/\*/g,""),S.voices.find(x=>x.id===c.voiceId)?.vid||S.mm.voice)},
+ speak(v){const c=char(V.id);let t=textOnly(msgs(c)[v].text,c,msgs(c)[v].role,depthOf(c,+v));if(S.mm.quotes)t=(t.match(/“[^”]*”|「[^」]*」|"[^"]*"/g)||[]).join("\n")||t;say(t.replace(/\*/g,""),S.voices.find(x=>x.id===c.voiceId)?.vid||S.mm.voice)},
  async illus(v){const c=char(V.id),m=msgs(c)[v],part=picked&&+picked.i===+v?picked.text:"";picked="";
   sheet(`<p>正在把${part?"选中的文字":"这条消息"}写成提示词…</p>`);
   try{const p=await tagsFor(part||plain(m.text),c,msgs(c).slice(Math.max(0,v-2),+v).map(x=>plain(x.text)).join("\n"));editing={m,part};sheet(`<h1>配图</h1>${field("ip","提示词（可以改）",p,1)}<div class="btns"><button class="btn pri" data-a="insertpic">插入并生成</button><button class="btn" data-a="close">取消</button></div>`)}catch(e){fail("提示词没写出来",e)}},
@@ -604,6 +703,14 @@ flip:v=>flip(+v),editart:artSheet,
  newpreset(){const p={id:uid(),name:"新预设",temp:.9,max:1500,history:30,entries:[]};S.presets.push(p);save();go("onepreset",p.id)},
  delpreset(){const id=V.id;ask("删除这个预设？",()=>{S.presets=S.presets.filter(p=>p.id!==id);if(S.presetId===id)S.presetId=S.presets[0].id;save();go("presets")})},
  send(){if(busy)return busy.abort();const t=val("input").trim();if(!t)return;if(!S.apis.some(a=>a.id===S.apiId)){toast("先添加一个 API");return apiSheet()}const c=char(V.id);(S.chats[winKey(c)]||=[]).push({role:"user",text:t,t:Date.now()});$("#input").value="";save();reply(c)},
+ rx(v){rxSheet(+v)},
+ saverx(){const c=char(V.id),{r,i}=editing,find=val("rf"),m=val("rm"),num=id=>val(id).trim()===""?null:+val(id);if(!find)return toast("先填查找内容");
+  Object.assign(r,{scriptName:val("rn").trim()||"未命名正则",findRegex:find,replaceString:val("rr"),markdownOnly:m==="show",promptOnly:m==="send",placement:[...r.placement.filter(p=>p!==1&&p!==2),...($("#ru").checked?[1]:[]),...($("#rai").checked?[2]:[])],minDepth:num("rmin"),maxDepth:num("rmax"),disabled:!$("#ron").checked});
+  if(!toRe(r,c))toast("已保存，但这条正则写法有误，不会生效");if(i<0)(c.regex||=[]).push(r);save();close();render(true)},
+ delrx(){const c=char(V.id),{i}=editing;ask("删除这条正则？",()=>{c.regex.splice(i,1);save();render(true)})},
+ rximport(){const c=char(V.id);pickFile(".json,application/json",async f=>{try{addRx(c,normRx(JSON.parse(await f.text())))}catch{toast("读不出这个文件")}})},
+ rxfill(){const c=char(V.id);pickFile(".png,.json,image/png,application/json",async f=>{try{addRx(c,(await readCard(f)).regex)}catch(e){toast(e.message)}})},
+ json(){const c=char(V.id);ask("运行这张卡自带的脚本？脚本关在隔离的小框里，读不到密钥和其他聊天记录，但能联网，也看得到框里显示的内容。",()=>{c.js=true;save();render(true)})},
  msgacts(v){const a=$("#acts"+v);if(a&&!busy)a.hidden=!a.hidden},
  async copy(v){try{await navigator.clipboard.writeText(macro(msgs(char(V.id))[v].text,char(V.id)));toast("已复制")}catch{toast("复制失败，请长按文字复制")}},
  edit(v){editing=msgs(char(V.id))[v];sheet(`${field("mt","编辑消息",editing.text,1)}<div class="btns"><button class="btn pri" data-a="savemsg">保存</button><button class="btn" data-a="close">取消</button></div>`);$("#mt").style.minHeight="240px"},
