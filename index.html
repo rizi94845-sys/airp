@@ -83,7 +83,7 @@ h2{font-size:15px;margin:20px 4px 8px}
 .who{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;font-weight:500}.who .ava{width:34px;height:34px}
 .body{white-space:pre-wrap;overflow-wrap:anywhere}.body em{color:var(--sub);font-style:normal}
 .fx{display:block;width:100%;border:0;background:transparent;color-scheme:light;margin:6px 0}.fxon{display:block;font-size:12px;margin:2px 0 6px}
-.acts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--sub);margin-top:6px}.acts button{min-height:32px}
+.acts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--sub);margin-top:6px}.acts button{min-height:32px}.acts .ghost{min-width:32px;display:flex;align-items:center;justify-content:center}.ghost svg,.offmark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}.acts .ghost[aria-pressed=true]{color:var(--text,inherit)}.acts .ghost[aria-pressed=true] svg{fill:currentColor;fill-opacity:.22}.off>.body{opacity:.45}.offmark{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-style:normal;font-weight:400;font-size:11px;color:var(--sub);vertical-align:middle}.offmark svg{width:13px;height:13px}
 .bar{position:absolute;left:0;right:0;bottom:0;padding:0 12px calc(18px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}.bar>.row{align-items:flex-end;gap:8px}
 .panel{margin-top:10px;max-height:290px;overflow-y:auto;border-radius:20px;padding:14px 8px;background:var(--bgs)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px}
@@ -197,7 +197,7 @@ const save=()=>{clearTimeout(saveT);saveT=setTimeout(flush,200)};
 addEventListener("pagehide",flush);
 
 /* ---------- 小组件 ---------- */
-const P={expo:"M12 15V4M8 8l4-4 4 4M5 13v7h14v-7",impo:"M12 4v11M8 11l4 4 4-4M5 13v7h14v-7",diary:"M6 3h13v18H6zM9 3v18M12 8h4M4 7h2M4 12h2M4 17h2",trash:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",copy:"M9 9h11v11H9zM5 15H4V4h11v1",edit:"M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",cycle:"M4 11a8 8 0 0 1 14-4.5M19 3v4h-4M20 13a8 8 0 0 1-14 4.5M5 21v-4h4",text:"M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7",save:"M12 4v11M7 11l5 5 5-5M5 20h14",x:"M6 6l12 12M18 6L6 18",prev:"M15 5l-7 7 7 7",next:"M9 5l7 7-7 7",minus:"M4 5h16v14H4zM8 12h8",album:"M7 7h14v13H7zM3 17V4h14M7 17l4-4 3 3 3-3 4 4",pen:"M4 20l1-4L16 5l3 3L8 19z",menu:"M4 7h16M4 12h14M4 17h9",back:"M15 5l-7 7 7 7",search:"M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4",plus:"M12 5v14M5 12h14",up:"M12 19V5M6 11l6-6 6 6",stop:"M7 7h10v10H7z",set:"M4 7h16M4 12h10M4 17h8M18 14v6M15 17h6",star:"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.400 2.900 1-6.100-4.400-4.300 6.100-.9z",image:"M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",more:"M5 12h.01M12 12h.01M19 12h.01",redo:"M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5",book:"M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14",bolt:"M13 3L5 14h6l-1 7 8-11h-6z",sound:"M4 10v4h4l5 4V6l-5 4zM17 9c1.500 2 1.500 4 0 6M19.500 7c3 3 3 7 0 10",chat:"M4 5h16v11H9l-5 4z",brush:"M14 4l6 6-9 9H5v-6z"};
+const P={ghost:"M5 20.5V10a7 7 0 0 1 14 0v10.5l-2.3-1.8-2.4 1.8-2.3-1.8-2.3 1.8-2.4-1.8zM9.3 8.4c.7 0 1.2.8 1.2 1.7s-.5 1.7-1.2 1.7-1.2-.8-1.2-1.7.5-1.7 1.2-1.7zM14.7 8.4c.7 0 1.2.8 1.2 1.7s-.5 1.7-1.2 1.7-1.2-.8-1.2-1.7.5-1.7 1.2-1.7z",expo:"M12 15V4M8 8l4-4 4 4M5 13v7h14v-7",impo:"M12 4v11M8 11l4 4 4-4M5 13v7h14v-7",diary:"M6 3h13v18H6zM9 3v18M12 8h4M4 7h2M4 12h2M4 17h2",trash:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",copy:"M9 9h11v11H9zM5 15H4V4h11v1",edit:"M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",cycle:"M4 11a8 8 0 0 1 14-4.5M19 3v4h-4M20 13a8 8 0 0 1-14 4.5M5 21v-4h4",text:"M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7",save:"M12 4v11M7 11l5 5 5-5M5 20h14",x:"M6 6l12 12M18 6L6 18",prev:"M15 5l-7 7 7 7",next:"M9 5l7 7-7 7",minus:"M4 5h16v14H4zM8 12h8",album:"M7 7h14v13H7zM3 17V4h14M7 17l4-4 3 3 3-3 4 4",pen:"M4 20l1-4L16 5l3 3L8 19z",menu:"M4 7h16M4 12h14M4 17h9",back:"M15 5l-7 7 7 7",search:"M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4",plus:"M12 5v14M5 12h14",up:"M12 19V5M6 11l6-6 6 6",stop:"M7 7h10v10H7z",set:"M4 7h16M4 12h10M4 17h8M18 14v6M15 17h6",star:"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.400 2.900 1-6.100-4.400-4.300 6.100-.9z",image:"M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",more:"M5 12h.01M12 12h.01M19 12h.01",redo:"M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5",book:"M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14",bolt:"M13 3L5 14h6l-1 7 8-11h-6z",sound:"M4 10v4h4l5 4V6l-5 4zM17 9c1.500 2 1.500 4 0 6M19.500 7c3 3 3 7 0 10",chat:"M4 5h16v11H9l-5 4z",brush:"M14 4l6 6-9 9H5v-6z"};
 const icon=(n,act,label,extra="")=>`<button class="icon" data-a="${act}" aria-label="${label}" ${extra}><svg viewBox="0 0 24 24"><path d="${P[n]}"/></svg></button>`;
 const bg=u=>u?`background-image:url("${esc(u)}")`:"";
 const ava=(img,name,cls="")=>`<span class="ava pic ${cls}" style='${bg(img)}'>${img?"":esc([...(name||"?")][0])}</span>`;
@@ -429,8 +429,8 @@ const rxList=c=>`<h2>正则美化</h2><div class="lg"><label class="check"><inpu
  ${(c.regex||[]).map((r,i)=>row("rx",esc(r.scriptName),(r.disabled?"已关 · ":"")+(toRe(r,c)?r.markdownOnly&&!r.promptOnly?"只改显示":r.promptOnly&&!r.markdownOnly?"只改发送":"两边":"写法有误"),i)).join("")}${row("rx","＋ 添加正则","",-1,"special")}${row("rximport","导入正则文件","JSON","","special")}${row("rxfill","从卡文件补充正则","PNG / JSON","","special")}`;
 function addRx(c,list){c.regex||=[];for(const r of list){const k=c.regex.findIndex(x=>x.scriptName===r.scriptName);k<0?c.regex.push(r):c.regex[k]=r}save();render(true);toast(list.length?`加入了 ${list.length} 条正则`:"这个文件里没有正则")}
 function msgsHTML(c){const l=msgs(c);return l.map((m,i)=>{const u=m.role==="user",last=i===l.length-1,greet=i===0&&!u&&l.length===1&&c.alts.length;
- return `<div><div class="who"><button data-a="${u?"userpic":"charpic"}" aria-label="更换头像">${u?ava(uava(c),uname(c)):ava(c.avatar,title(c))}</button><span class="grow" data-a="msgacts" data-v="${i}">${esc(u?uname(c):title(c))}</span></div><div class="body" data-a="msgacts" data-v="${i}">${bodyHTML(m,c,i)}</div>
- <div class="acts" ${(last&&!busy)?"":"hidden"} id="acts${i}">${greet?`<button data-a="swipe">换一个开场白</button>`:""}${u?"":`<button data-a="speak" data-v="${i}">朗读</button>`}${S.feat.draw?`<button data-a="illus" data-v="${i}">配图</button>`:""}<button data-a="copy" data-v="${i}">复制</button><button data-a="edit" data-v="${i}">编辑</button>${!u&&i>0?`<button data-a="regen">重新生成</button>`:""}<button class="danger" data-a="del" data-v="${i}">删除</button></div></div>`}).join("")}
+ return `<div class="${m.off?"off":""}"><div class="who"><button data-a="${u?"userpic":"charpic"}" aria-label="更换头像">${u?ava(uava(c),uname(c)):ava(c.avatar,title(c))}</button><span class="grow" data-a="msgacts" data-v="${i}">${esc(u?uname(c):title(c))}${m.off?`<i class="offmark">${svg("ghost")}不发给 AI</i>`:""}</span></div><div class="body" data-a="msgacts" data-v="${i}">${bodyHTML(m,c,i)}</div>
+ <div class="acts" ${(last&&!busy)?"":"hidden"} id="acts${i}">${greet?`<button data-a="swipe">换一个开场白</button>`:""}${u?"":`<button data-a="speak" data-v="${i}">朗读</button>`}${S.feat.draw?`<button data-a="illus" data-v="${i}">配图</button>`:""}<button data-a="copy" data-v="${i}">复制</button><button data-a="edit" data-v="${i}">编辑</button>${!u&&i>0?`<button data-a="regen">重新生成</button>`:""}<button class="danger" data-a="del" data-v="${i}">删除</button><button class="ghost" data-a="ghost" data-v="${i}" aria-pressed="${!!m.off}" aria-label="${m.off?"取消隐藏，重新发给 AI":"隐藏这一层，不发给 AI"}">${svg("ghost")}</button></div></div>`}).join("")}
 function render(keep){theme();const old=$("#scroll"),pos=old?.scrollTop,oldGap=old?old.scrollHeight-old.scrollTop-old.clientHeight:0,draft=$("#input")?.value;
  $("#app").innerHTML=VIEWS[V.name]();
  const big=$(".ava.big");if(big)Object.assign(big.style,{width:"92px",height:"92px",fontSize:"26px"});
@@ -450,6 +450,7 @@ function expand(prompt,c){
 }
 const hit=(list,recent)=>list.filter(e=>e.on&&(e.constant||[].concat(e.keys).some(k=>k&&recent.includes(String(k).toLowerCase())))).sort((a,b)=>a.order-b.order).map(e=>e.content);
 function buildMessages(c,hist){
+ const first=hist[0];hist=hist.filter(m=>!m.off);/* 幽灵楼层不进上下文，也不触发世界书 */
  const p=preset(),recent=hist.slice(-6).map(m=>m.text).join("\n").toLowerCase();
  const wi=hit([...c.book,...S.books.filter(b=>b.global||c.bookIds?.includes(b.id)).flatMap(b=>b.entries)],recent);
  const on=pos=>p.entries.filter(e=>e.on&&(e.pos||"before")===pos).sort((a,b)=>a.order-b.order).map(e=>e.content).join("\n\n");
@@ -459,7 +460,7 @@ function buildMessages(c,hist){
  const post=[c.post&&c.post.includes("{{original}}")?orig(c.post,after):[after,c.post].filter(Boolean).join("\n")];
  const dn=diaryNote(c);if(dn)post.push(dn);
  if(S.feat.draw&&S.nai.mode!=="off")post.push("【插图】在本次回复里画面感最强的位置插入 1 个插图标记，单独成行，写成 <pic>绘图提示词</pic>。提示词按下面的规则写。\n\n"+drawRules(recent,c));
- const out=[{role:"system",content:macro(sys,c)},...hist.slice(-Math.max(1,p.history)).map((m,k,l)=>{let t=plain(m.text);if(m===hist[0]&&m.role==="assistant")t=t.replace(/```[^\n]*\n\s*<(?:!doctype|html)[\s\S]*?```|<!doctype html[\s\S]*?<\/html\s*>/gi,"");return{role:m.role,content:applyRx(macro(t,c),c,m.role,"send",l.length-1-k).trim()}}).filter(m=>m.content)];
+ const out=[{role:"system",content:macro(sys,c)},...hist.slice(-Math.max(1,p.history)).map((m,k,l)=>{let t=plain(m.text);if(m===first&&m.role==="assistant")t=t.replace(/```[^\n]*\n\s*<(?:!doctype|html)[\s\S]*?```|<!doctype html[\s\S]*?<\/html\s*>/gi,"");return{role:m.role,content:applyRx(macro(t,c),c,m.role,"send",l.length-1-k).trim()}}).filter(m=>m.content)];
  const tail=post.filter(Boolean).join("\n\n");if(tail)out.push({role:"system",content:macro(tail,c)});
  return out;
 }
@@ -742,7 +743,7 @@ flip:v=>flip(+v),editart:artSheet,
  speak(v){const c=char(V.id);let t=textOnly(msgs(c)[v].text,c,msgs(c)[v].role,depthOf(c,+v));if(S.mm.quotes)t=(t.match(/“[^”]*”|「[^」]*」|"[^"]*"/g)||[]).join("\n")||t;say(t.replace(/\*/g,""),S.voices.find(x=>x.id===c.voiceId)?.vid||S.mm.voice)},
  async illus(v){const c=char(V.id),m=msgs(c)[v],part=picked&&+picked.i===+v?picked.text:"";picked="";
   sheet(`<p>正在把${part?"选中的文字":"这条消息"}写成提示词…</p>`);
-  try{const p=await tagsFor(part||plain(m.text),c,msgs(c).slice(Math.max(0,v-2),+v).map(x=>plain(x.text)).join("\n"));editing={m,part};sheet(`<h1>配图</h1>${field("ip","提示词（可以改）",p,1)}<div class="btns"><button class="btn pri" data-a="insertpic">插入并生成</button><button class="btn" data-a="close">取消</button></div>`)}catch(e){fail("提示词没写出来",e)}},
+  try{const p=await tagsFor(part||plain(m.text),c,msgs(c).slice(0,+v).filter(x=>!x.off).slice(-2).map(x=>plain(x.text)).join("\n"));editing={m,part};sheet(`<h1>配图</h1>${field("ip","提示词（可以改）",p,1)}<div class="btns"><button class="btn pri" data-a="insertpic">插入并生成</button><button class="btn" data-a="close">取消</button></div>`)}catch(e){fail("提示词没写出来",e)}},
  insertpic(){const{m,part}=editing,p=val("ip").trim().replace(/<\/?pic>/g,"");if(!p)return;let at=m.text.length;const f=part?m.text.indexOf(part.split("\n").at(-1)):-1;if(f>=0){const n=m.text.indexOf("\n",f+part.split("\n").at(-1).length);if(n>=0)at=n}
   m.text=m.text.slice(0,at)+`\n<pic>${p}</pic>`+m.text.slice(at);save();close();illustrate(m,p)},
  drawpic(v){const{m,p}=picAt(v);illustrate(m,p[1].trim())},
@@ -767,6 +768,7 @@ flip:v=>flip(+v),editart:artSheet,
  rximport(){const c=char(V.id);pickFile(".json,application/json",async f=>{try{addRx(c,normRx(JSON.parse(await f.text())))}catch{toast("读不出这个文件")}})},
  rxfill(){const c=char(V.id);pickFile(".png,.json,image/png,application/json",async f=>{try{addRx(c,(await readCard(f)).regex)}catch(e){toast(e.message)}})},
  json(){const c=char(V.id);ask("运行这张卡自带的脚本？脚本关在隔离的小框里，读不到密钥和其他聊天记录，但能联网，也看得到框里显示的内容。",()=>{c.js=true;save();render(true)})},
+ ghost(v){const m=msgs(char(V.id))[v];if(m.off)delete m.off;else m.off=true;save();render(true);const a=$("#acts"+v);if(a)a.hidden=false;toast(m.off?"这一层不会发给 AI 了":"这一层恢复发给 AI")},
  msgacts(v){const a=$("#acts"+v);if(a&&!busy)a.hidden=!a.hidden},
  async copy(v){try{await navigator.clipboard.writeText(macro(msgs(char(V.id))[v].text,char(V.id)));toast("已复制")}catch{toast("复制失败，请长按文字复制")}},
  edit(v){editing=msgs(char(V.id))[v];sheet(`${field("mt","编辑消息",editing.text,1)}<div class="btns"><button class="btn pri" data-a="savemsg">保存</button><button class="btn" data-a="close">取消</button></div>`);$("#mt").style.minHeight="240px"},
@@ -1199,7 +1201,7 @@ function diaryNote(c){
 async function diaryTurn(c,winId,force){
  if(diaryBusy){if(force)toast("还在写上一篇");return}
  let d=bookFor(c.id,winId)||newDiary(c,winId);if(!force&&!d.auto)return;
- const msgs=(S.chats[winId]||[]).slice(-10);if(!msgs.length){if(force)toast("还没有剧情可记");return}
+ const msgs=(S.chats[winId]||[]).filter(m=>!m.off).slice(-10);if(!msgs.length){if(force)toast("还没有剧情可记");return}
  diaryBusy=true;
  try{
   const name=mask(c)?.name||S.me.name,pend=pending(d).slice(-6),prev=d.pages.filter(p=>p.by==="char"&&p.text).slice(-2).map(p=>p.text.slice(0,300)).join("\n---\n");
