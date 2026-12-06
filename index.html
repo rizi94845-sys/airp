@@ -83,7 +83,7 @@ h2{font-size:15px;margin:20px 4px 8px}
 .who{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;font-weight:500}.who .ava{width:34px;height:34px}
 .body{white-space:pre-wrap;overflow-wrap:anywhere}.body em{color:var(--sub);font-style:normal}
 .fx{display:block;width:100%;border:0;background:transparent;color-scheme:light;margin:6px 0}.fxon{display:block;font-size:12px;margin:2px 0 6px}
-.acts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--sub);margin-top:6px}.acts button{min-height:32px}.acts .ghost{min-width:32px;display:flex;align-items:center;justify-content:center}.ghost svg,.offmark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}.acts .ghost[aria-pressed=true]{color:var(--text,inherit)}.acts .ghost[aria-pressed=true] svg{fill:currentColor;fill-opacity:.22}.off>.body{opacity:.45}.offmark{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-style:normal;font-weight:400;font-size:11px;color:var(--sub);vertical-align:middle}.offmark svg{width:13px;height:13px}
+.acts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--sub);margin-top:6px}#selchip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;height:40px;padding:0 18px;border-radius:20px;color:var(--text);font-size:14px}.acts button{min-height:32px}.acts .ghost{min-width:32px;display:flex;align-items:center;justify-content:center}.ghost svg,.offmark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}.acts .ghost[aria-pressed=true]{color:var(--text,inherit)}.acts .ghost[aria-pressed=true] svg{fill:currentColor;fill-opacity:.22}.off>.body{opacity:.45}.offmark{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-style:normal;font-weight:400;font-size:11px;color:var(--sub);vertical-align:middle}.offmark svg{width:13px;height:13px}
 .bar{position:absolute;left:0;right:0;bottom:0;padding:0 12px calc(18px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}.bar>.row{align-items:flex-end;gap:8px}
 .panel{margin-top:10px;max-height:290px;overflow-y:auto;border-radius:20px;padding:14px 8px;background:var(--bgs)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px}
@@ -127,6 +127,11 @@ input[type=range]{accent-color:var(--pinkt)}
 .dpage:not(.cover)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:26px;background:linear-gradient(90deg,rgba(80,55,45,.2),transparent);pointer-events:none;z-index:1}
 :root[data-theme=dark] .dpage{filter:brightness(.86)}
 .dbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+/* 叠图：图铺在最底下，横格、装订阴影、纸边、页码仍压在图上面，看得出还是本子 */
+.dpage.ov.lined{background-image:none}
+.dpage.ov:not(.cover)::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(90deg,rgba(80,55,45,.28),transparent 9%),linear-gradient(270deg,rgba(80,55,45,.12),transparent 3%),rgba(255,253,247,.18)}
+.dpage.ov.lined:not(.cover)::after{background:repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px),rgba(90,75,70,.28) calc(var(--lh) - 1px) var(--lh)) 0 44px/100% calc(var(--lh) * 40),linear-gradient(90deg,rgba(80,55,45,.28),transparent 9%),linear-gradient(270deg,rgba(80,55,45,.12),transparent 3%),rgba(255,253,247,.18)}
+.dpage.ov .dnum{z-index:2}.dpage.ov .dtext,.dpage.ov .dhead{position:relative;z-index:2}.dpage.ov .dtext,.dpage.ov .dhead,.dpage.ov .dnum{text-shadow:0 0 3px rgba(255,253,247,.9),0 0 8px rgba(255,253,247,.7)}
 .dhead{position:absolute;left:28px;right:22px;top:14px;display:flex;justify-content:space-between;font-size:12px;color:#968689}
 .dtext{position:absolute;left:28px;right:22px;top:44px;width:310px;height:490px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;margin:0;padding:0;border:0;background:transparent;resize:none;outline:0;font-family:inherit;color:inherit}
 .dtext.measure{position:fixed;visibility:hidden;height:auto;top:0;left:-999px}
@@ -534,7 +539,11 @@ async function illustrate(m,p,c=char(V.id)){
 }
 const picAt=v=>{const[i,k]=v.split(":").map(Number),m=msgs(char(V.id))[i];return{m,p:[...m.text.matchAll(PIC)][k]}};
 let picked="";
-document.addEventListener("selectionchange",()=>{const s=getSelection(),t=s.toString().trim();if(t)picked={text:t,i:s.anchorNode.parentElement?.closest(".body")?.dataset.v}});
+document.addEventListener("selectionchange",()=>{const s=getSelection(),t=s.toString().trim();const an=s.anchorNode?.nodeType===1?s.anchorNode:s.anchorNode?.parentElement;if(t)picked={text:t,i:an?.closest(".body")?.dataset.v};
+ /* 框选了一段正文，就浮出“用所选配图” */
+ let b=$("#selchip");const ok=t&&S.feat.draw&&V.name==="chat"&&picked.i!=null&&an.closest("#msgs");
+ if(!ok){b?.remove();return}
+ if(!b){b=document.createElement("button");b.id="selchip";b.className="glass";b.textContent="用所选文字配图";b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const i=picked.i;b.remove();A.illus(+i)};document.body.appendChild(b)}});
 
 /* ---------- MiniMax 语音 ---------- */
 let player=null;const spoken=new Map();
@@ -1046,10 +1055,11 @@ function itemHTML(it,i,sel){
 }
 function pageHTML(d,i,live){
  const p=getPage(d,i),items=(p.items||[]).map((it,k)=>itemHTML(it,k,live&&DV.mode==="edit"&&DV.sel===k)).join(""),cv='<canvas class="dink"></canvas>';
- if(!i)return `<div class="dpage cover" data-p="0" style="background-color:${esc(d.color)}">${d.coverImg?`<img class="dbg" data-img="${d.coverImg}" alt="">`:""}<span class="spine"></span><span class="plate">${esc(d.name)}</span><span class="ribbon"></span>${cv}${items}</div>`;
+ if(!i)return `<div class="dpage cover ${d.coverImg?"ov":""}" data-p="0" style="background-color:${esc(d.color)}">${d.coverImg?`<img class="dbg" data-img="${d.coverImg}" alt="">`:""}<span class="spine"></span><span class="plate">${esc(d.name)}</span><span class="ribbon"></span>${cv}${items}</div>`;
  const size=+p.size||15,c=char(d.charId),who=p.by==="char"?c?.name||"TA":p.by==="user"?S.me.name:"",edit=live&&DV.mode==="edit";
  const st=`font-size:${size}px;line-height:${Math.round(size*1.9)}px`;
- return `<div class="dpage ${d.paper==="lined"?"lined":""}" data-p="${i}" style="--lh:${Math.round(size*1.9)}px">${d.paperImg?`<img class="dbg" data-img="${d.paperImg}" alt="">`:""}
+ const bg=p.bg||d.paperImg;
+ return `<div class="dpage ${d.paper==="lined"?"lined":""} ${p.bg?"ov":""}" data-p="${i}" style="--lh:${Math.round(size*1.9)}px">${bg?`<img class="dbg" data-img="${bg}" alt="">`:""}
  <div class="dhead"><span>${esc(p.date||"")}</span><span>${esc(who)}</span></div>
  ${edit?`<textarea class="dtext" aria-label="日记正文" placeholder="写点什么…" style="${st}">${esc(p.text||"")}</textarea>`:`<div class="dtext" style="${st}">${esc(p.text||"")}</div>`}${cv}${items}<div class="dnum">${i} / ${d.pages.length}</div></div>`;
 }
@@ -1174,6 +1184,10 @@ function stickerSheet(){sheet(`<h1>贴纸</h1><div class="stks">${STK.map(s=>`<b
  <h2>胶带</h2><div class="row">${Object.entries(NOTECOL).map(([k,v])=>`<button class="dot tapedot" style="background:${v}" data-a="puttape" data-v="${k}" aria-label="胶带"></button>`).join("")}</div>
  <h2>我的贴纸</h2><div class="stks">${S.stickers.map(id=>`<button data-a="putmine" data-v="${id}"><img data-img="${id}" alt="贴纸"></button>`).join("")}<button data-a="upstk" aria-label="添加贴纸图片">＋</button></div>
  <p class="sub">透明底的 PNG 贴出来效果最好。</p><div class="btns"><button class="btn" data-a="close">收起</button></div>`);hydrate()}
+function putPic(id,mode){
+ if(mode!=="ov")return addItem({type:"img",img:id});
+ const d=book(),p=getPage(d,d.at),old=d.at?p.bg:d.coverImg;d.at?p.bg=id:d.coverImg=id;if(old&&!imgUsed(old))dropImg(old);save();close();mountDiary()}
+const imgUsed=id=>S.diaries.some(d=>d.coverImg===id||d.paperImg===id||d.pages.some(p=>p.bg===id||(p.items||[]).some(i=>i.img===id))||(d.cover?.items||[]).some(i=>i.img===id));
 const pickToBlob=(max,fn)=>pickFile("image/*",async f=>{try{const id=uid();await putImg(id,await(await fetch(await shrink(f,max))).blob());fn(id)}catch{toast("这张图片读不出来")}});
 
 /* 菜单与样式 */
@@ -1226,7 +1240,7 @@ async function diaryTurn(c,winId,force){
  }catch(e){toast("日记没写成："+(e instanceof TypeError?"连接不上接口":e.message))}
  finally{diaryBusy=false}
 }
-const diaryImgs=()=>[...S.stickers,...S.diaries.flatMap(d=>[d.coverImg,d.paperImg,...[d.cover,...d.pages].flatMap(p=>(p.items||[]).map(i=>i.img))])].filter(Boolean);
+const diaryImgs=()=>[...S.stickers,...S.diaries.flatMap(d=>[d.coverImg,d.paperImg,...[d.cover,...d.pages].flatMap(p=>[p.bg,...(p.items||[]).map(i=>i.img)])])].filter(Boolean);
 
 const curPage=()=>{const d=book();return getPage(d,d.at)};
 const curItem=()=>curPage().items?.[DV.sel];
@@ -1260,10 +1274,13 @@ Object.assign(A,{
  puttape:v=>addItem({type:"tape",color:v,rot:rand(12)}),
  putmine:v=>addItem({type:"sticker",img:v}),
  upstk(){pickToBlob(600,id=>{S.stickers.push(id);save();stickerSheet()})},
- dimg(){sheet(`<h1>插图</h1><div class="btns"><button class="btn pri" data-a="dimgphone">从手机选</button><button class="btn" data-a="dimgalbum">从相册里的生图选</button><button class="btn" data-a="close">取消</button></div>`)},
- dimgphone(){pickToBlob(1400,id=>addItem({type:"img",img:id}))},
- dimgalbum(){const l=allPhotos();sheet(`<h1 style="margin-bottom:10px">选一张</h1>${l.length?`<div class="photos">${l.map(r=>thumb(r.id,"dimgcopy",r.id)).join("")}</div>`:'<p class="sub">相册里还没有图。</p>'}<div class="btns"><button class="btn" data-a="close">取消</button></div>`);hydrate()},
- async dimgcopy(v){const b=await getImg(v);if(!b)return toast("这张图找不到了");const id=uid();await putImg(id,b);addItem({type:"img",img:id})},
+ dimg(){const d=book(),p=getPage(d,d.at),has=d.at?p.bg:d.coverImg;sheet(`<h1>插图</h1>
+  <label class="f">放进来的方式</label><select class="field" id="dmode2"><option value="free">直接插入（浮在页面上，可拖动缩放）</option><option value="ov">叠图（铺满这一页，保留${d.at?"横格、装订阴影和纸边":"书脊、标签和丝带"}）</option></select>
+  <div class="btns"><button class="btn pri" data-a="dimgphone">从手机选</button><button class="btn" data-a="dimgalbum">从相册里的生图选</button>${has?'<button class="btn danger" data-a="dovx">去掉叠图</button>':""}<button class="btn" data-a="close">取消</button></div>`)},
+ dovx(){const d=book(),p=getPage(d,d.at),old=d.at?p.bg:d.coverImg;d.at?delete p.bg:delete d.coverImg;if(old&&!imgUsed(old))dropImg(old);save();close();mountDiary()},
+ dimgphone(){const m=$("#dmode2")?.value;pickToBlob(1400,id=>putPic(id,m))},
+ dimgalbum(){editing={dmode:$("#dmode2")?.value};const l=allPhotos();sheet(`<h1 style="margin-bottom:10px">选一张</h1>${l.length?`<div class="photos">${l.map(r=>thumb(r.id,"dimgcopy",r.id)).join("")}</div>`:'<p class="sub">相册里还没有图。</p>'}<div class="btns"><button class="btn" data-a="close">取消</button></div>`);hydrate()},
+ async dimgcopy(v){const b=await getImg(v);if(!b)return toast("这张图找不到了");const id=uid();await putImg(id,b);putPic(id,editing?.dmode||"free")},
  diarymenu(){const d=book(),c=char(d.charId);sheet(`<h1 style="margin-bottom:12px">本子</h1>${row("dstyle","本子样式","封面 · 内页 · 页数")}${row("dwrite",`现在让${esc(c?title(c):"TA")}记一篇`,S.feat.diary?"自动记录已开":"自动记录没开")}${row("djump","跳到某一页")}${row("godguide","日记预设",S.diaryGuide.filter(e=>e.on&&e.content).length+" 条")}${row("dbrush","铅笔笔刷",S.brush?esc(S.brush.name):"默认")}${S.brush?row("dbrushx","换回默认笔刷"):""}${d.at?row("dclear","清空这一页","","","danger"):""}`)},
  dstyle:styleSheet,
  covercol(v){editing.color=v;document.querySelectorAll(".sheet .dot").forEach(b=>b.classList.toggle("on",b.dataset.v===v))},
