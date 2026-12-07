@@ -83,7 +83,9 @@ h2{font-size:15px;margin:20px 4px 8px}
 .who{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;font-weight:500}.who .ava{width:34px;height:34px}
 .body{white-space:pre-wrap;overflow-wrap:anywhere}.body em{color:var(--sub);font-style:normal}
 .fx{display:block;width:100%;border:0;background:transparent;color-scheme:light;margin:6px 0}.fxon{display:block;font-size:12px;margin:2px 0 6px}
-.acts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--sub);margin-top:6px}#selchip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;height:40px;padding:0 18px;border-radius:20px;color:var(--text);font-size:14px}.acts button{min-height:32px}.acts .ghost{min-width:32px;display:flex;align-items:center;justify-content:center}.ghost svg,.offmark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}.acts .ghost[aria-pressed=true]{color:var(--text,inherit)}.acts .ghost[aria-pressed=true] svg{fill:currentColor;fill-opacity:.22}.off>.body{opacity:.45}.offmark{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-style:normal;font-weight:400;font-size:11px;color:var(--sub);vertical-align:middle}.offmark svg{width:13px;height:13px}
+.acts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--sub);margin-top:6px}#selchip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;height:40px;padding:0 18px;border-radius:20px;color:var(--text);font-size:14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tool{border-radius:26px;padding:18px 18px;text-align:left;min-height:116px;display:flex;flex-direction:column;gap:4px}.tool b{font-size:17px;font-weight:500}.tdot{width:28px;height:28px;border-radius:10px;margin-bottom:8px}
+#rq{margin-bottom:10px}details.rd{border-radius:14px;margin:0 0 8px;background:var(--glass,rgba(255,255,255,.35));padding:0 14px}details.rd summary{display:flex;gap:10px;align-items:center;min-height:48px;cursor:pointer;list-style:none}details.rd summary::-webkit-details-marker{display:none}.rdt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7;padding:0 0 14px}.keys{margin:0 0 8px;display:flex;flex-wrap:wrap;gap:6px}.keys i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:10px;background:rgba(0,0,0,.06)}
+.acts button{min-height:32px}.acts .ghost{min-width:32px;display:flex;align-items:center;justify-content:center}.ghost svg,.offmark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}.acts .ghost[aria-pressed=true]{color:var(--text,inherit)}.acts .ghost[aria-pressed=true] svg{fill:currentColor;fill-opacity:.22}.off>.body{opacity:.45}.offmark{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-style:normal;font-weight:400;font-size:11px;color:var(--sub);vertical-align:middle}.offmark svg{width:13px;height:13px}
 .bar{position:absolute;left:0;right:0;bottom:0;padding:0 12px calc(18px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}.bar>.row{align-items:flex-end;gap:8px}
 .panel{margin-top:10px;max-height:290px;overflow-y:auto;border-radius:20px;padding:14px 8px;background:var(--bgs)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px}
@@ -280,7 +282,7 @@ const uname=c=>mask(c)?.name||S.me.name||"我";
 const uava=c=>mask(c)?.avatar||S.me.avatar;
 const macro=(t,c)=>String(t||"").replace(/\{\{char\}\}|<BOT>/gi,()=>c.name).replace(/\{\{user\}\}|<USER>/gi,()=>uname(c));
 
-const nav=on=>`<nav class="nav glass">${[["home","首页"],["lab","画台"],["+",""],["msg","消息"],["me","我的"]].map(([k,l])=>k==="+"?`<button class="add" data-a="create" aria-label="创建角色"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="${P.plus}"/></svg></button>`:k?`<button class="${on===k?"on":""}" data-a="tab" data-v="${k}">${l}</button>`:`<span style="min-width:52px" aria-hidden="true"></span>`).join("")}</nav>`;
+const nav=on=>`<nav class="nav glass">${[["home","首页"],["tools","工具"],["+",""],["msg","消息"],["me","我的"]].map(([k,l])=>k==="+"?`<button class="add" data-a="create" aria-label="创建角色"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="${P.plus}"/></svg></button>`:k?`<button class="${on===k?"on":""}" data-a="tab" data-v="${k}">${l}</button>`:`<span style="min-width:52px" aria-hidden="true"></span>`).join("")}</nav>`;
 
 function cardsHTML(){
  const list=S.chars.filter(c=>(Q.tag==="全部"||c.tags.includes(Q.tag))&&(c.name+(c.remark||"")+c.tags.join()).toLowerCase().includes(Q.q.toLowerCase())
@@ -463,7 +465,7 @@ function buildMessages(c,hist){
  const main=c.system_prompt?orig(c.system_prompt,before):before;
  const sys=[main,c.description&&`【角色设定】\n${c.description}`,c.personality&&`【性格】\n${c.personality}`,c.scenario&&`【场景】\n${c.scenario}`,wi.length&&`【世界设定】\n${wi.join("\n\n")}`,mask(c)?.text&&`【{{user}}的设定】\n${mask(c).text}`,c.mes_example&&`【对话风格示例】\n${c.mes_example}`].filter(Boolean).join("\n\n");
  const post=[c.post&&c.post.includes("{{original}}")?orig(c.post,after):[after,c.post].filter(Boolean).join("\n")];
- const dn=diaryNote(c);if(dn)post.push(dn);
+ /* 日记本里的内容不进主线：主线生成完全不看日记本 */
  if(S.feat.draw&&S.nai.mode!=="off")post.push("【插图】在本次回复里画面感最强的位置插入 1 个插图标记，单独成行，写成 <pic>绘图提示词</pic>。提示词按下面的规则写。\n\n"+drawRules(recent,c));
  const out=[{role:"system",content:macro(sys,c)},...hist.slice(-Math.max(1,p.history)).map((m,k,l)=>{let t=plain(m.text);if(m===first&&m.role==="assistant")t=t.replace(/```[^\n]*\n\s*<(?:!doctype|html)[\s\S]*?```|<!doctype html[\s\S]*?<\/html\s*>/gi,"");return{role:m.role,content:applyRx(macro(t,c),c,m.role,"send",l.length-1-k).trim()}}).filter(m=>m.content)];
  const tail=post.filter(Boolean).join("\n\n");if(tail)out.push({role:"system",content:macro(tail,c)});
@@ -615,18 +617,32 @@ VIEWS.onebook=()=>{const b=S.books.find(b=>b.id===V.id);if(!b)return VIEWS.books
 const sel=(k,l,list,cur)=>`<label class="f" for="f-${k}">${l}</label><select class="field" id="f-${k}" data-f="${k}">${list.map(([v,t])=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
 const SIZES=[["832x1216","竖图 832×1216"],["1216x832","横图 1216×832"],["1024x1024","方图 1024×1024"]];
 const artists=()=>[["","不加画师串"],...S.artists.map(a=>[a.id,a.name])];
-VIEWS.presets=()=>page(`${S.presets.map(p=>`<div class="row" style="align-items:stretch">${row("usepreset",esc(p.name),p.id===preset().id?"使用中":p.entries.length+" 条",p.id)}<button class="btn" style="margin-bottom:8px" data-a="gopreset" data-v="${p.id}">编辑</button></div>`).join("")}${row("newpreset","＋ 新建预设","","","special")}${row("importpreset","＋ 导入预设文件","JSON · 支持酒馆预设","","special")}`,"预设");
+VIEWS.presets=()=>page(`${S.presets.map(p=>`<div class="row" style="align-items:stretch">${row("usepreset",esc(p.name),p.id===preset().id?"使用中":p.entries.length+" 条",p.id)}<button class="btn" style="margin-bottom:8px" data-a="gopreset" data-v="${p.id}">编辑</button></div>`).join("")}${row("godguide","日记本预设","角色写日记、回便利贴时参考")}${row("newpreset","＋ 新建预设","","","special")}${row("importpreset","＋ 导入预设文件","JSON · 支持酒馆预设","","special")}`,"预设");
 VIEWS.onepreset=()=>{const p=S.presets.find(p=>p.id===V.id);if(!p)return VIEWS.presets();
  return page(`<div class="lg">${line("name","名称",p.name)}${line("temp","温度",p.temp)}${line("max","单次回复最大 token",p.max)}${line("history","带上最近几条消息",p.history)}</div><h2>条目</h2>${entryList(p.entries,"p_"+p.id)}${ioBtns("exportpreset","importpreset","","预设")}${S.presets.length>1?`<div style="margin-top:28px">${row("delpreset","删除这个预设","","","danger")}</div>`:""}`,"编辑预设")};
 let LAB={prompt:"",negative:null,size:"832x1216",artist:null,idea:""};
-VIEWS.lab=()=>`${blobs}<div class="scroll" id="scroll"><div class="wrap" style="padding:calc(66px + env(safe-area-inset-top)) 16px 100px">
- <div class="lg"><label class="f" for="l-idea">用中文说想画什么（可选）</label><textarea class="field" id="l-idea" data-l="idea" style="min-height:60px">${esc(LAB.idea)}</textarea><div class="btns" style="margin-top:8px"><button class="btn" data-a="labwrite">帮我写成提示词</button></div>
+VIEWS.lab=()=>page(`<div class="lg"><label class="f" for="l-idea">用中文说想画什么（可选）</label><textarea class="field" id="l-idea" data-l="idea" style="min-height:60px">${esc(LAB.idea)}</textarea><div class="btns" style="margin-top:8px"><button class="btn" data-a="labwrite">帮我写成提示词</button></div>
  <label class="f" for="l-prompt">提示词</label><textarea class="field" id="l-prompt" data-l="prompt">${esc(LAB.prompt)}</textarea><label class="f" for="l-neg">负面提示词</label><textarea class="field" id="l-neg" data-l="negative" style="min-height:60px">${esc(LAB.negative??S.nai.negative)}</textarea>
  <label class="f" for="l-art">画师串</label><select class="field" id="l-art" data-l="artist">${artists().map(([v,t])=>`<option value="${v}" ${v===(LAB.artist??S.nai.artistId)?"selected":""}>${esc(t)}</option>`).join("")}</select>
  <label class="f" for="l-size">尺寸</label><select class="field" id="l-size" data-l="size">${SIZES.map(([v,t])=>`<option value="${v}" ${v===LAB.size?"selected":""}>${t}</option>`).join("")}</select>
  <div class="btns"><button class="btn pri" data-a="labdraw">${drawing?"生成中…":"生成图片"}</button></div></div>
- <div class="gal">${S.gallery.map(g=>`<button data-a="galopen" data-v="${g.id}" aria-label="查看图片"><img data-img="${g.id}" alt=""></button>`).join("")}</div></div></div>
- <div class="fade t"></div><div class="top"><div class="row" style="padding-left:12px"><h1 class="grow">生图实验台</h1>${icon("brush","goart","生图设置")}</div></div>${nav("lab")}`;
+ <div class="gal">${S.gallery.map(g=>`<button data-a="galopen" data-v="${g.id}" aria-label="查看图片"><img data-img="${g.id}" alt=""></button>`).join("")}</div></div>`,"画台",icon("brush","goart","生图设置"));
+/* 工具：卡片入口 + 搜索 */
+const TOOLS=[["lab","画台","写提示词、直接生图","生图 画图 nai 实验台"],["preader","预设读取器","打开预设文件看条目，可导入","预设 酒馆 preset 读取"],["wreader","世界书读取器","打开世界书或角色卡看条目，可导入","世界书 lorebook 角色卡 读取"]];
+const toolCards=()=>{const q=(Q.tq||"").trim().toLowerCase(),l=TOOLS.filter(t=>!q||(t[1]+t[2]+t[3]).toLowerCase().includes(q));
+ return l.length?l.map(([k,n,s],i)=>`<button class="glass tool" data-a="tool" data-v="${k}"><span class="tdot" style="background:var(${["--pink","--green","--cream"][i%3]})"></span><b>${n}</b><span class="sub">${s}</span></button>`).join(""):'<p class="sub">没有找到这个工具。</p>'};
+VIEWS.tools=()=>`${blobs}<div class="scroll" id="scroll"><div class="wrap" style="padding:calc(${Q.tsearch?126:72}px + env(safe-area-inset-top)) 14px 100px"><div class="tools" id="tcards">${toolCards()}</div></div></div>
+ <div class="fade t" style="height:${Q.tsearch?150:110}px"></div><div class="top"><div class="row" style="padding-left:12px"><h1 class="grow">工具</h1>${icon("search","tsearch","搜索工具")}</div>
+ ${Q.tsearch?`<input class="field" id="tq" aria-label="搜索工具" placeholder="搜索工具" value="${esc(Q.tq||"")}">`:""}</div>${nav("tools")}`;
+/* 读取器：只读查看，想留再导入 */
+let RD={kind:"",name:"",entries:[],q:"",obj:null};
+const rdList=()=>{const q=RD.q.trim().toLowerCase(),isP=RD.kind==="p",l=RD.entries.map((e,i)=>[e,i]).filter(([e])=>!q||(e.title+" "+(e.keys||[]).join(" ")+" "+e.content).toLowerCase().includes(q));
+ return l.map(([e])=>`<details class="rd"><summary><span class="grow cut">${esc(e.title||"未命名条目")}</span><span class="sub">${[e.on?"":"已关",isP?(e.pos==="after"?"记录之后":"记录之前"):(e.constant?"常驻":"关键词")].filter(Boolean).join(" · ")}</span></summary>${!isP&&(e.keys||[]).length?`<p class="keys">${e.keys.map(k=>`<i>${esc(k)}</i>`).join("")}</p>`:""}<div class="rdt">${esc(e.content)||'<span class="sub">（空）</span>'}</div></details>`).join("")||`<p class="sub">${RD.entries.length?"没有匹配的条目。":"这里还没有条目。"}</p>`};
+VIEWS.reader=()=>{const isP=RD.kind==="p",have=RD.entries.length||RD.name;
+ const own=isP?S.presets.map((p,i)=>row("rdown",esc(p.name),p.entries.length+" 条",String(i))).join(""):S.books.map((b,i)=>row("rdown",esc(b.name),b.entries.length+" 条","b"+i)).join("")+S.chars.filter(c=>c.book.length).map(c=>row("rdown",esc(title(c))+" 的世界书",c.book.length+" 条","c"+c.id)).join("");
+ return page(`<div class="lg"><button class="btn pri" data-a="rdfile" style="width:100%">${isP?"打开预设文件（JSON，支持酒馆预设）":"打开世界书或角色卡（JSON / PNG）"}</button></div>
+ ${have?`<h2 class="cut">${esc(RD.name)}</h2><p class="sub">${RD.entries.length} 条${isP&&RD.obj?` · 温度 ${RD.obj.temp} · 最大 ${RD.obj.max} token`:""}</p><input class="field" id="rq" aria-label="搜索条目" placeholder="搜索标题、关键词或内容" value="${esc(RD.q)}"><div id="rdl">${rdList()}</div>${RD.src==="file"?`<div class="btns"><button class="btn pri" data-a="rdimport">导入为${isP?"预设":"世界书"}</button></div>`:""}`:'<p class="sub" style="margin:14px 2px">打开文件只是查看，不会改动你已有的内容；看完想留再点导入。</p>'}
+ <h2>查看已有的${isP?"预设":"世界书"}</h2>${own||'<p class="sub">还没有。</p>'}`,isP?"预设读取器":"世界书读取器")};
 const guide=(list,owner,t,tip)=>`<h2>${t}</h2><p class="sub">${tip}</p>${entryList(list,owner)}${ioBtns("exportguide","importguide",owner,"预设")}`;
 VIEWS.voice=()=>page(`<h2>MiniMax</h2><div class="lg">${sel("url","站点",[["https://api.minimaxi.com","国内版 minimaxi.com"],["https://api.minimax.io","国际版 minimax.io"]],S.mm.url)}<label class="f" for="f-key">API 密钥</label><input class="field" type="password" id="f-key" data-f="key" value="${esc(S.mm.key)}" autocomplete="off">
  ${sel("model","模型",["speech-2.8-hd","speech-2.8-turbo","speech-2.6-hd","speech-2.6-turbo","speech-02-hd","speech-02-turbo"].map(x=>[x,x]),S.mm.model)}${line("voice","默认音色 ID（没分配音色卡的角色用它）",S.mm.voice)}${line("speed","语速（0.5 到 2）",S.mm.speed)}
@@ -704,6 +720,14 @@ const A={
  async copyvid(){try{await navigator.clipboard.writeText(editing.vid);toast("已复制")}catch{toast("复制失败，请长按复制")}},
  delvoice(){const id=editing.id;ask("删除这张音色卡？",()=>{S.voices=S.voices.filter(v=>v.id!==id);S.chars.forEach(c=>{if(c.voiceId===id)c.voiceId=""});save();render(true)})},
  goart:()=>go("art"),
+ tool(v){if(v==="lab")go("lab");else{RD={kind:v==="preader"?"p":"w",name:"",entries:[],q:"",obj:null};go("reader")}},
+ tsearch(){Q.tsearch=!Q.tsearch;Q.tq="";render();$("#tq")?.focus()},
+ rdfile:()=>pickFile(RD.kind==="p"?".json,application/json":".png,.json,image/png,application/json",async f=>{try{
+  if(RD.kind==="p"){const p=presetIn(JSON.parse(await f.text()),f.name.replace(/\.json$/i,""));RD={...RD,name:p.name,entries:p.entries,q:"",obj:p,src:"file"}}
+  else{let l,name=f.name.replace(/\.(json|png)$/i,"");if(/\.json$/i.test(f.name)||f.type==="application/json"){const j=JSON.parse(await f.text());l=wbIn(j);name=j.name||j.data?.name||name}else{const c=await readCard(f);l=c.book;name=c.name+" 的世界书"}RD={...RD,name,entries:l,q:"",src:"file"}}
+  render(true)}catch(e){toast(e?.say||e?.message||"读不出这个文件，或格式不对")}}),
+ rdown(v){if(RD.kind==="p"){const p=S.presets[+v];RD={...RD,name:p.name,entries:p.entries,q:"",obj:p,src:"own"}}else{const l=v[0]==="b"?S.books[+v.slice(1)]:{name:title(char(v.slice(1)))+" 的世界书",entries:char(v.slice(1)).book};RD={...RD,name:l.name,entries:l.entries,q:"",obj:null,src:"own"}}render(true);$("#scroll")?.scrollTo(0,0)},
+ rdimport(){if(RD.kind==="p"){const p={...RD.obj,id:uid(),entries:RD.entries.map(e=>({...e}))};S.presets.push(p);toast(`导入了预设「${p.name}」，${p.entries.length} 条`)}else{S.books.push({id:uid(),name:RD.name,global:false,entries:RD.entries.map(e=>({...e}))});toast(`导入了世界书「${RD.name}」，${RD.entries.length} 条`)}save();RD.src="own";render(true)},
  importdraw:()=>pickFile(".txt,.md,.docx",async files=>{let ok=0;for(const f of files){try{let t;
    if(/\.docx$/i.test(f.name)){const x=await(await unzip(await f.arrayBuffer(),"word/document.xml")).text();t=new DOMParser().parseFromString(x.replace(/<\/w:p>|<w:br\/>/g,"\n$&"),"application/xml").documentElement.textContent}else t=await f.text();
    if(!t.trim())throw 0;S.imgGuide.push({title:f.name.replace(/\.\w+$/,""),content:t.trim(),keys:[],constant:true,on:true,order:100+S.imgGuide.length,pos:"before"});ok++}catch{toast(f.name+" 读不出来")}}
@@ -1000,6 +1024,8 @@ document.addEventListener("input",e=>{const t=e.target;
  if(t.hasAttribute("data-js")){char(V.id).js=t.checked;save();render(true)}
  if(t.id==="quote"){S.ui.quote=t.value;$("#msgs").style.setProperty("--quote",t.value);save()}
  if(t.id==="q"){Q.q=t.value;$("#cards").innerHTML=cardsHTML()}
+ if(t.id==="tq"){Q.tq=t.value;$("#tcards").innerHTML=toolCards()}
+ if(t.id==="rq"){RD.q=t.value;$("#rdl").innerHTML=rdList()}
  if(t.id==="input"){t.style.height="44px";t.style.height=Math.min(130,t.scrollHeight)+"px"}
  if(t.id==="dim"){S.ui.dim=+t.value;const d=$(".dim");if(d)d.style.opacity=t.value/100;save()}
  if(t.id==="font"){S.ui.font=+t.value;$("#msgs").style.fontSize=t.value+"px";save()}});
