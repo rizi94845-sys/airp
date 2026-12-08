@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>小角落</title>
@@ -120,6 +120,7 @@ input[type=range]{accent-color:var(--pinkt)}
 .mini-book{display:block;width:216px;height:336px;position:relative;pointer-events:none}.mini-scale{position:absolute;left:0;top:0;width:360px;height:560px;transform:scale(.6);transform-origin:0 0;text-align:left}
 #dstage{position:absolute;left:0;right:0;top:calc(62px + env(safe-area-inset-top));bottom:calc(132px + env(safe-area-inset-bottom));overflow:hidden;display:flex}
 #dstage~.fade.t{height:calc(68px + env(safe-area-inset-top))}
+html,body{touch-action:manipulation}#dstage.m-draw{overflow:auto;overscroll-behavior:contain}
 #dstage.m-edit{overflow-y:auto;bottom:calc(200px + env(safe-area-inset-bottom))}
 .dwrap{position:relative;margin:auto;flex:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #dstage.m-edit .dwrap{touch-action:pan-y;user-select:auto;-webkit-user-select:auto}
@@ -1140,7 +1141,8 @@ function mountDiary(){
  const st=$("#dstage"),d=book();if(!st||!d||V.name!=="diary")return;
  drawBar();
  const top=st.scrollTop;st.className="m-"+DV.mode;/* 先换模式再量高度，各模式的工具栏高度不同 */
- const sw=st.clientWidth-20,sh=st.clientHeight-22,s=Math.min(sw/DW,DV.mode==="edit"?Math.max(sh/DH,.85):sh/DH);
+ const z=DV.mode==="draw"?DV.zoom||1:1;if(DV.mode!=="draw")DV.zoom=1;st.classList.toggle("z",z>1);
+ const sw=st.clientWidth-20,sh=st.clientHeight-22,s=Math.min(sw/DW,DV.mode==="edit"?Math.max(sh/DH,.85):sh/DH)*z;DV.fit=s/z;
  st.innerHTML=`<div class="dwrap" style="width:${DW*s}px;height:${DH*s}px"><div class="dscale" style="transform:scale(${s})">${pageHTML(d,d.at,true)}<div class="flap" hidden></div></div></div>`;
  st.scrollTop=top;DV.scale=s;paintAll(st,d,s);hydrate();bindPage(st.firstElementChild,d);
 }
@@ -1148,7 +1150,7 @@ function drawBar(){
  const d=book(),bar=$("#dbar");if(!bar)return;const p=getPage(d,d.at);
  const b=(a,t,v="",cls="")=>`<button class="dbtn ${cls}" data-a="${a}" data-v="${v}">${t}</button>`;
  if(DV.mode==="view")bar.innerHTML=`<div class="drow">${b("dflip","‹",-1,"arw")}${b("djump",d.at?`${d.at} / ${d.pages.length}`:"封面")}${b("dflip","›",1,"arw")}<span class="grow"></span>${b("dmode",d.at?"书写":"装饰","edit","pri")}${b("dmode","画画","draw")}${b("dnote","便利贴")}</div>`;
- else if(DV.mode==="draw")bar.innerHTML=`<div class="drow">${["#4a4a52","#7a5545","#3d5a8a","#b4455a","#4f7a5a"].map(c=>`<button class="dot ${DV.tool==="pencil"&&DV.color===c?"on":""}" style="background:${c}" data-a="dcolor" data-v="${c}" aria-label="铅笔颜色"></button>`).join("")}<span class="grow"></span>${b("dmode","完成","view","pri")}</div><div class="drow">${b("dtool","橡皮","eraser",DV.tool==="eraser"?"pri":"")}${b("dundo","撤销")}<input type="range" class="grow" id="dsize" aria-label="笔尖粗细" min="2" max="24" value="${DV.size}"></div>`;
+ else if(DV.mode==="draw")bar.innerHTML=`<div class="drow">${["#4a4a52","#7a5545","#3d5a8a","#b4455a","#4f7a5a"].map(c=>`<button class="dot ${DV.tool==="pencil"&&DV.color===c?"on":""}" style="background:${c}" data-a="dcolor" data-v="${c}" aria-label="铅笔颜色"></button>`).join("")}<span class="grow"></span>${b("dmode","完成","view","pri")}</div><div class="drow">${b("dtool","橡皮","eraser",DV.tool==="eraser"?"pri":"")}${b("dundo","撤销")}${b("dzoom","－",-1,"arw")}${b("dzoom","＋",1,"arw")}<input type="range" class="grow" id="dsize" aria-label="笔尖粗细" min="2" max="24" value="${DV.size}"></div>`;
  else{const it=p.items?.[DV.sel];
   bar.innerHTML=`<div class="drow scrollx">${b("dimg","插图")}${b("dsticker","贴纸")}${b("dtextbox","文字框")}${b("dnote","便利贴")}${d.at?b("dfont","A−",-1)+b("dfont","A＋",1):""}${b("dmode","画画","draw")}<span class="grow"></span>${b("dmode","完成","view","pri")}</div>
   ${it?`<label class="drow">大小<input type="range" class="grow" id="dk" min="30" max="260" value="${Math.round(it.k*100)}"></label><label class="drow">角度<input type="range" class="grow" id="drot" min="-180" max="180" value="${it.rot}"></label><div class="drow">${it.type==="note"||it.type==="text"?b("dedit","改文字"):""}${it.type==="note"||it.type==="tape"?b("drecolor","换颜色"):""}${b("dfront","移到最上")}<span class="grow"></span>${b("ddel","删掉","","danger")}</div>`:'<p class="sub" style="margin:2px 4px">点一下图片、贴纸或便利贴可以拖动和调整。</p>'}`}
@@ -1157,17 +1159,37 @@ const applyStyle=(el,it)=>{el.style.left=it.x+"px";el.style.top=it.y+"px";el.sty
 
 /* 触屏的 click 在 pointerup 之后才到，弹窗要等它过去再开，否则会点在遮罩上立刻关掉 */
 const afterTap=fn=>{let done=false;const run=()=>{if(done)return;done=true;removeEventListener("click",run);setTimeout(fn)};addEventListener("click",run);setTimeout(run,350)};
+/* 画画时的缩放：双指捏合（同时平移），或工具栏的 －＋ */
+const touches=new Map();let pinch=null;
+let zoomTimer=0;
+function zoomTo(z,cx,cy){const st=$("#dstage"),w=st?.querySelector(".dwrap");if(!w)return;z=Math.max(1,Math.min(4,z));if(Math.abs(z-1)<.05)z=1;
+ const r=w.getBoundingClientRect(),sr=st.getBoundingClientRect(),k=z/(DV.zoom||1),X=cx??sr.left+sr.width/2,Y=cy??sr.top+sr.height/2,px=X-r.left,py=Y-r.top;
+ DV.zoom=z;const s=DV.fit*z;DV.scale=s;st.classList.toggle("z",z>1);w.style.width=DW*s+"px";w.style.height=DH*s+"px";w.firstElementChild.style.transform=`scale(${s})`;
+ const n=w.getBoundingClientRect();st.scrollLeft+=n.left-(X-px*k);st.scrollTop+=n.top-(Y-py*k);
+ clearTimeout(zoomTimer);zoomTimer=setTimeout(()=>{const d=book();if(d&&V.name==="diary")paintAll(st,d,DV.scale)},120)}
+function pinchStart(e,wrap,d){
+ touches.set(e.pointerId,[e.clientX,e.clientY]);
+ const clear=ev=>{touches.delete(ev.pointerId);if(touches.size<2&&pinch){pinch=null;DV.pinched=Date.now()}if(!touches.size){removeEventListener("pointerup",clear);removeEventListener("pointercancel",clear);removeEventListener("pointermove",mv)}};
+ const mv=ev=>{if(!touches.has(ev.pointerId))return;touches.set(ev.pointerId,[ev.clientX,ev.clientY]);
+  if(touches.size<2||!pinch)return;const[a,b]=[...touches.values()],dist=Math.hypot(a[0]-b[0],a[1]-b[1]),cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;
+  const target=pinch.z0*dist/pinch.d0;if(Math.abs(target-(DV.zoom||1))>.03)zoomTo(target,cx,cy);
+  const st=$("#dstage");st.scrollLeft-=cx-pinch.cx;st.scrollTop-=cy-pinch.cy;pinch.cx=cx;pinch.cy=cy};
+ if(touches.size===1){addEventListener("pointermove",mv);addEventListener("pointerup",clear);addEventListener("pointercancel",clear);
+  /* 第一指先照常画，第二指落下时撤掉这一笔 */return false}
+ if(touches.size>=2){const p=getPage(d,d.at);if(DV.lastStroke&&p.strokes?.at(-1)===DV.lastStroke){p.strokes.pop();DV.lastStroke=null;paintAll(wrap,d,DV.scale)}
+  const[a,b]=[...touches.values()];pinch={z0:DV.zoom||1,d0:Math.hypot(a[0]-b[0],a[1]-b[1])||1,cx:(a[0]+b[0])/2,cy:(a[1]+b[1])/2};return true}
+ return false}
 function bindPage(wrap,d){
  const scale=()=>wrap.getBoundingClientRect().width/DW;
  const at=e=>{const r=wrap.getBoundingClientRect(),s=scale();return[(e.clientX-r.left)/s,(e.clientY-r.top)/s]};
  const track=(e,move,end)=>{const id=e.pointerId,m=ev=>{if(ev.pointerId===id)move(ev)},u=ev=>{if(ev.pointerId!==id)return;removeEventListener("pointermove",m);removeEventListener("pointerup",u);removeEventListener("pointercancel",u);end(ev)};
   addEventListener("pointermove",m);addEventListener("pointerup",u);addEventListener("pointercancel",u)};
  wrap.onpointerdown=e=>{
-  if(turning)return;const p=getPage(d,d.at),el=e.target.closest(".ditem"),[x0,y0]=at(e);
+  if(turning)return;if(DV.mode==="draw"&&e.pointerType==="touch"&&pinchStart(e,wrap,d))return;const p=getPage(d,d.at),el=e.target.closest(".ditem"),[x0,y0]=at(e);
   if(DV.mode==="draw"){
    if(e.pointerType==="pen")penSeen=true;else if(penSeen&&e.pointerType==="touch")return;
    e.preventDefault();const canvas=wrap.querySelector(".dink"),ctx=canvas.getContext("2d"),pr=ev=>ev.pointerType==="pen"?Math.max(.05,ev.pressure):.5;
-   const s={c:DV.color,s:DV.size,erase:DV.tool==="eraser",pts:[[+x0.toFixed(1),+y0.toFixed(1),pr(e)]]};(p.strokes||=[]).push(s);seg(ctx,s,s.pts[0],s.pts[0]);
+   const s={c:DV.color,s:DV.size,erase:DV.tool==="eraser",pts:[[+x0.toFixed(1),+y0.toFixed(1),pr(e)]]};(p.strokes||=[]).push(s);DV.lastStroke=s;seg(ctx,s,s.pts[0],s.pts[0]);
    track(e,ev=>{for(const c of(ev.getCoalescedEvents?.().length?ev.getCoalescedEvents():[ev])){const[x,y]=at(c),q=[+x.toFixed(1),+y.toFixed(1),+pr(c).toFixed(2)];seg(ctx,s,s.pts.at(-1),q);s.pts.push(q)}},()=>save());
   }else if(DV.mode==="edit"){
    if(!el){if(DV.sel>=0&&e.target.tagName!=="TEXTAREA"){DV.sel=-1;wrap.querySelector(".ditem.sel")?.classList.remove("sel");drawBar()}return}
@@ -1180,7 +1202,7 @@ function bindPage(wrap,d){
    track(e,ev=>{const[x]=at(ev);dx=x-x0;drag=Math.max(drag,Math.abs(dx));
     if(!dir&&Math.abs(dx)>10){dir=dx<0?1:-1;fold=startFold(wrap,d,dir)}
     if(fold)fold.set(dir>0?DW+Math.min(0,dx)/1.6:Math.max(0,dx)/1.2)},
-    ev=>{if(fold)fold.end(ev.type!=="pointercancel"&&(dir>0?dx<-70:dx>70));else if(drag<8&&noteAt>=0)afterTap(()=>noteSheet(noteAt))});
+    ev=>{if(fold)fold.end(ev.type!=="pointercancel"&&(dir>0?dx<-70:dx>70));else if(drag<8&&noteAt>=0)afterTap(()=>diaryNoteSheet(noteAt))});
   }
  };
 }
@@ -1199,7 +1221,7 @@ function startFold(wrap,d,dir){
 
 /* 便利贴、贴纸、插图 */
 function addItem(it){const d=book(),p=getPage(d,d.at);(p.items||=[]).push({x:DW/2,y:DH/2,k:1,rot:0,...it});DV.mode="edit";DV.sel=p.items.length-1;if(d.at&&!p.date)p.date=today();save();close();mountDiary()}
-function noteSheet(i){
+function diaryNoteSheet(i){
  const d=book(),p=getPage(d,d.at),it=p.items[i];DV.sel=i;editing={it,i,color:it.color};
  sheet(`<h1>${it.type==="text"?"文字框":it.who==="char"?esc((char(d.charId)?.name||"TA")+"的便利贴"):"便利贴"}</h1>${field("dnt","内容",it.text||"",1)}
  ${it.type==="note"?`<div class="row" style="margin-top:10px">${Object.entries(NOTECOL).map(([k,v])=>`<button class="dot ${it.color===k?"on":""}" style="background:${v}" data-a="notecol" data-v="${k}" aria-label="颜色"></button>`).join("")}</div>`:""}
@@ -1282,14 +1304,15 @@ Object.assign(A,{
  dlatest(){const d=book();d.at=lastUsed(d);save();close();mountDiary()},
  dmode(v){document.activeElement?.blur();DV.mode=v;DV.sel=-1;DV.tool="pencil";mountDiary()},
  dcolor(v){DV.color=v;DV.tool="pencil";drawBar()},
+ dzoom(v){zoomTo((DV.zoom||1)*(+v>0?1.5:1/1.5))},
  dtool(v){DV.tool=DV.tool===v?"pencil":v;drawBar()},
  dundo(){curPage().strokes?.pop();save();mountDiary()},
  dfont(v){const p=curPage();p.size=Math.max(11,Math.min(30,(+p.size||15)+ +v));save();mountDiary()},
  dnote(){const d=book(),p=curPage(),n=(p.items||[]).filter(i=>i.type==="note").length;
   const y=d.at?Math.max(120,Math.min(DH-80,44+textHeight(p.text,+p.size||15)+60+Math.floor(n/2)*70)):DH*.7;
-  addItem({type:"note",who:"user",color:"yellow",text:"",x:n%2?250:115,y,rot:rand(4)});noteSheet(DV.sel)},
- dtextbox(){addItem({type:"text",text:"点两下改字"});noteSheet(DV.sel)},
- dedit(){if(curItem())noteSheet(DV.sel)},
+  addItem({type:"note",who:"user",color:"yellow",text:"",x:n%2?250:115,y,rot:rand(4)});diaryNoteSheet(DV.sel)},
+ dtextbox(){addItem({type:"text",text:"点两下改字"});diaryNoteSheet(DV.sel)},
+ dedit(){if(curItem())diaryNoteSheet(DV.sel)},
  notecol(v){editing.color=v;document.querySelectorAll(".sheet .dot").forEach(b=>b.classList.toggle("on",b.dataset.v===v))},
  savenoteit(){const{it,color}=editing,t=val("dnt").trim();if(!t)return toast("写点内容再保存");if(it.type==="note"){it.color=color;if(t!==it.text&&it.who==="user")it.seen=false}it.text=t;save();close();mountDiary()},
  ddel(){const p=curPage();if(DV.sel<0)return;p.items.splice(DV.sel,1);DV.sel=-1;save();close();mountDiary()},
