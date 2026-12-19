@@ -161,6 +161,7 @@ html,body{touch-action:manipulation}#dstage.m-draw{overflow:auto;overscroll-beha
 .dbtn{flex:none;min-height:40px;padding:0 12px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;white-space:nowrap}.dbtn.pri{background:var(--pink);box-shadow:none}.dbtn.arw{width:36px;padding:0;font-size:20px}.dbtn.danger{background:var(--dbg);color:var(--danger)}
 .dot{flex:none;width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),0 0 0 1px var(--line);margin:3px}.dot.on{box-shadow:inset 0 0 0 3px #fff,0 0 0 2px var(--pinkt)}.tapedot{border-radius:6px;width:56px}
 .stks{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px}.stks button{height:56px;border-radius:14px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line);font-size:28px;overflow:hidden}.stks button.kao{grid-column:span 2;font-size:14px}.stks img,.sheet .stks img{width:100%;height:100%;object-fit:contain;border-radius:0}
+#plfloat{position:fixed;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:25;display:flex;flex-direction:column;align-items:flex-end;gap:8px}.plbtns{display:flex;flex-direction:column;gap:8px}.plbtn{width:44px;height:44px;border-radius:50%;font-size:16px;color:var(--text);display:grid;place-items:center}.plpanel{display:none;width:min(360px,calc(100vw - 24px));height:min(560px,calc(100vh - 260px));border-radius:22px;overflow:hidden;flex-direction:column}.plpanel.on{display:flex}.plbar{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 14px;font-size:14px}.plpanel .plf{flex:1;width:100%;border:0;background:var(--bg)}.plpage{position:fixed;left:0;right:0;bottom:0;top:calc(58px + env(safe-area-inset-top));z-index:1}.plpage .plf{width:100%;height:100%;border:0;display:block}.pldoc{white-space:pre-wrap;font:12px/1.55 ui-monospace,monospace;max-height:50vh;overflow:auto;background:var(--glass);border-radius:14px;padding:12px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -183,7 +184,7 @@ const DRAW=[
 ["标签写法","用简短的英文 danbooru 标签，逗号分隔，不写句子，不用圆括号分组。表情和视线各用一个标准标签，例如 smile、blush、looking at another、looking down。服装写清颜色和款式。"],
 ["输出前自检","输出前核对：人数和段落数一致；同一只手没有同时做两个动作；肢体接触写清是谁的哪只手碰到哪里；没有互相冲突的地点或景别；删掉画不出来的心理描写。"]];
 const MM={url:"https://api.minimaxi.com",key:"",model:"speech-2.8-hd",voice:"",speed:1,quotes:false,polish:false};
-const DEF={presets:[],presetId:"",imgGuide:[],voiceGuide:[],gallery:[],albums:[],uploads:[],diaries:[],stickers:[],diaryGuide:[],brush:null,feat:{diary:false,draw:true},nai:NAI,mm:MM,chars:[],chats:{},apis:[],apiId:"",masks:[],maskId:"",cmds:[],extras:[],books:[],voices:[],artists:[],
+const DEF={presets:[],presetId:"",imgGuide:[],voiceGuide:[],gallery:[],albums:[],uploads:[],diaries:[],stickers:[],diaryGuide:[],brush:null,feat:{diary:false,draw:true},nai:NAI,mm:MM,chars:[],chats:{},apis:[],apiId:"",masks:[],maskId:"",cmds:[],extras:[],books:[],voices:[],artists:[],plugins:[],plugData:{},
  me:{name:"我",bio:"",avatar:"",banner:""},
  ui:{theme:"auto",homeBg:"",msgBg:"",meBg:"",chatBg:"",dim:60,font:15,quote:""},
  preset:{main:"你在和{{user}}进行沉浸式角色扮演。你扮演{{char}}，保持人设，用第三人称描写动作与神态，不替{{user}}说话或做决定。",post:"",temp:0.9,max:1500,history:30}};
@@ -449,11 +450,11 @@ function msgsHTML(c){const l=msgs(c);return l.map((m,i)=>{const u=m.role==="user
 function render(keep){theme();const old=$("#scroll"),pos=old?.scrollTop,oldGap=old?old.scrollHeight-old.scrollTop-old.clientHeight:0,draft=$("#input")?.value;
  $("#app").innerHTML=VIEWS[V.name]();
  const big=$(".ava.big");if(big)Object.assign(big.style,{width:"92px",height:"92px",fontSize:"26px"});
- const s=$("#scroll");if(s){const chat=V.name==="chat",long=chat&&msgs(char(V.id)||{}).length>1,low=keep&&chat&&old&&oldGap<80;s.scrollTop=keep?pos:long?s.scrollHeight:0;stickUntil=chat&&(low||(!keep&&long))?Date.now()+2500:0}if(keep&&draft&&$("#input"))$("#input").value=draft;hydrate()}
+ const s=$("#scroll");if(s){const chat=V.name==="chat",long=chat&&msgs(char(V.id)||{}).length>1,low=keep&&chat&&old&&oldGap<80;s.scrollTop=keep?pos:long?s.scrollHeight:0;stickUntil=chat&&(low||(!keep&&long))?Date.now()+2500:0}if(keep&&draft&&$("#input"))$("#input").value=draft;hydrate();plSync()}
 
 /* ---------- 对话与 API ---------- */
 function greet(c){const k=winKey(c);if(!S.chats[k]?.length){S.chats[k]=c.first_mes?[{role:"assistant",text:c.first_mes,t:Date.now()}]:[];save()}}
-function openChat(id){const c=char(id);if(busy&&busy.id!==id)busy.abort();wins(c);greet(c);go("chat",id)}
+function openChat(id){const c=char(id);S.ui.lastChat=id;if(busy&&busy.id!==id)busy.abort();wins(c);greet(c);go("chat",id)}
 const stripNl=t=>String(t).replace(/\{\{#nl\}\}[\s\S]*?\{\{\/nl\}\}/g,"").replace(/\{\{[\^\/]nl\}\}/g,"");
 const FORMAT="最终格式（以此为准，忽略其他任何要求输出 JSON 或思考过程的写法）：只有一行英文标签，用竖线 | 分段。第一段是场景，之后每个出场角色一段。有名字的角色，该段以 @名字 开头。例：1boy, 1girl, full body, street, afternoon, sunlight | @甲, boy, black tank top, smile, looking at another, walking | @乙, girl, white shirt, looking up, holding another's arm";
 const looks=c=>c?[[c.name,c.look],[uname(c),mask(c)?mask(c).look:S.me.look]]:S.chars.filter(x=>x.look).map(x=>[x.name,x.look]);
@@ -484,7 +485,7 @@ const apiURL=(a,path)=>a.url.trim().replace(/\/+$/,"").replace(/\/chat\/completi
 async function reply(c){
  const a=S.apis.find(x=>x.id===S.apiId);if(!a){toast("先添加一个 API");return apiSheet()}
  const wk=winKey(c),hist=S.chats[wk],send=buildMessages(c,hist),m={role:"assistant",text:"",t:Date.now()};
- hist.push(m);const ctl=new AbortController();busy={id:c.id,abort:()=>ctl.abort()};render();
+ hist.push(m);const ctl=new AbortController();busy={id:c.id,abort:()=>ctl.abort()};if(V.name==="chat")render();
  const paint=()=>{if(V.name!=="chat"||V.id!==c.id)return;const b=$("#msgs").lastElementChild?.querySelector(".body"),s=$("#scroll"),near=s.scrollHeight-s.scrollTop-s.clientHeight<120;if(b)b.innerHTML=bodyHTML(m,c,hist.indexOf(m));hydrate();if(near)s.scrollTop=s.scrollHeight};
  try{
   const r=await fetch(apiURL(a,"/chat/completions"),{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+a.key.trim()},body:JSON.stringify({model:a.model,messages:send,temperature:+preset().temp,max_tokens:+preset().max,stream:true})});
@@ -499,6 +500,7 @@ async function reply(c){
  if(!m.text){const i=hist.indexOf(m);if(i>=0)hist.splice(i,1)}
  busy=null;save();if(V.name==="chat"&&V.id===c.id)render(true);
  if(S.feat.diary&&hist.includes(m))diaryTurn(c,wk);
+ if(hist.includes(m))plEmit(c.id,"message",{id:hist.indexOf(m),text:plSafe(m)});
  if(S.feat.draw&&S.nai.mode==="auto"&&hist.includes(m))for(const x of m.text.matchAll(PIC))await illustrate(m,x[1].trim());
 }
 
@@ -637,8 +639,8 @@ VIEWS.lab=()=>page(`<div class="lg"><label class="f" for="l-idea">用中文说�
  <div class="btns"><button class="btn pri" data-a="labdraw">${drawing?"生成中…":"生成图片"}</button></div></div>
  <div class="gal">${S.gallery.map(g=>`<button data-a="galopen" data-v="${g.id}" aria-label="查看图片"><img data-img="${g.id}" alt=""></button>`).join("")}</div></div>`,"画台",icon("brush","goart","生图设置"));
 /* 工具：卡片入口 + 搜索 */
-const TOOLS=[["lab","画台","写提示词、直接生图","生图 画图 nai 实验台"],["preader","预设读取器","打开预设文件看条目，可导入","预设 酒馆 preset 读取"],["wreader","世界书读取器","打开世界书或角色卡看条目，可导入","世界书 lorebook 角色卡 读取"]];
-const toolCards=()=>{const q=(Q.tq||"").trim().toLowerCase(),l=TOOLS.filter(t=>!q||(t[1]+t[2]+t[3]).toLowerCase().includes(q));
+const TOOLS=[["lab","画台","写提示词、直接生图","生图 画图 nai 实验台"],["preader","预设读取器","打开预设文件看条目，可导入","预设 酒馆 preset 读取"],["wreader","世界书读取器","打开世界书或角色卡看条目，可导入","世界书 lorebook 角色卡 读取"],["plugins","插件","安装、管理插件，扩展小手机等玩法","插件 扩展 小手机 plugin"]];
+const toolCards=()=>{const q=(Q.tq||"").trim().toLowerCase(),l=[...TOOLS,...S.plugins.filter(p=>p.on&&p.modes.includes("page")).map(p=>["pl:"+p.id,p.name,p.desc||"插件","插件 "+p.name])].filter(t=>!q||(t[1]+t[2]+t[3]).toLowerCase().includes(q));
  return l.length?l.map(([k,n,s],i)=>`<button class="glass tool" data-a="tool" data-v="${k}"><span class="tdot" style="background:var(${["--pink","--green","--cream"][i%3]})"></span><b>${n}</b><span class="sub">${s}</span></button>`).join(""):'<p class="sub">没有找到这个工具。</p>'};
 VIEWS.tools=()=>`${blobs}<div class="scroll" id="scroll"><div class="wrap" style="padding:calc(${Q.tsearch?126:72}px + env(safe-area-inset-top)) 14px 100px"><div class="tools" id="tcards">${toolCards()}</div></div></div>
  <div class="fade t" style="height:${Q.tsearch?150:110}px"></div><div class="top"><div class="row" style="padding-left:12px"><h1 class="grow">工具</h1>${icon("search","tsearch","搜索工具")}</div>
@@ -729,7 +731,7 @@ const A={
  async copyvid(){try{await navigator.clipboard.writeText(editing.vid);toast("已复制")}catch{toast("复制失败，请长按复制")}},
  delvoice(){const id=editing.id;ask("删除这张音色卡？",()=>{S.voices=S.voices.filter(v=>v.id!==id);S.chars.forEach(c=>{if(c.voiceId===id)c.voiceId=""});save();render(true)})},
  goart:()=>go("art"),
- tool(v){if(v==="lab")go("lab");else{RD={kind:v==="preader"?"p":"w",name:"",entries:[],q:"",obj:null};go("reader")}},
+ tool(v){if(v==="lab")go("lab");else if(v==="plugins")go("plugins");else if(v.startsWith("pl:"))A.plopen(v.slice(3));else{RD={kind:v==="preader"?"p":"w",name:"",entries:[],q:"",obj:null};go("reader")}},
  tsearch(){Q.tsearch=!Q.tsearch;Q.tq="";render();$("#tq")?.focus()},
  rdfile:()=>pickFile(RD.kind==="p"?".json,application/json":".png,.json,image/png,application/json",async f=>{try{
   if(RD.kind==="p"){const p=presetIn(JSON.parse(await f.text()),f.name.replace(/\.json$/i,""));RD={...RD,name:p.name,entries:p.entries,q:"",obj:p,src:"file"}}
@@ -837,7 +839,7 @@ flip:v=>flip(+v),editart:artSheet,
   S={...structuredClone(DEF),...data};S.apis.forEach(a=>a.key||=keys[a.id]||"");migrate();S.nai.key||=nk;S.mm.key||=mk;save();go("home")})}catch{toast("这不是本应用的备份文件")}})
 };
 function download(blob,name){const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000)}
-function panelGrid(){$("#panel").innerHTML=`<div class="tiles">${[["cont","bolt","继续说"],["regenlast","redo","重新生成"],["pextra","book","番外"],["pcmd","chat","常用指令"],["lastillus","image","配图"],["lastspeak","sound","朗读"],["wins","menu","聊天窗"],["chatalbum","album","相册"],["diaryopen","diary","日记本"],["mvuopen","vars","变量"],["chatset","set","当前对话设置"]].filter(x=>(S.feat.draw||x[0]!=="lastillus")&&(x[0]!=="mvuopen"||isMvu(char(V.id)))).map(([a,i,l])=>`<button data-a="${a}"><i class="lg" style="padding:0;margin:0"><svg viewBox="0 0 24 24"><path d="${P[i]}"/></svg></i>${l}</button>`).join("")}</div>`}
+function panelGrid(){$("#panel").innerHTML=`<div class="tiles">${[["cont","bolt","继续说"],["regenlast","redo","重新生成"],["pextra","book","番外"],["pcmd","chat","常用指令"],["lastillus","image","配图"],["lastspeak","sound","朗读"],["wins","menu","聊天窗"],["chatalbum","album","相册"],["diaryopen","diary","日记本"],["mvuopen","vars","变量"],["plugins","set","插件"],["chatset","set","当前对话设置"]].filter(x=>(S.feat.draw||x[0]!=="lastillus")&&(x[0]!=="mvuopen"||isMvu(char(V.id)))).map(([a,i,l])=>`<button data-a="${a}"><i class="lg" style="padding:0;margin:0"><svg viewBox="0 0 24 24"><path d="${P[i]}"/></svg></i>${l}</button>`).join("")}</div>`}
 const panelList=(t,list,act,empty)=>`<div class="row"><button class="btn" data-a="pgrid">‹ 返回</button><b>${t}</b></div><div style="margin-top:10px">${list.map(x=>row(act,esc(x.name),"",x.id)).join("")||`<p class="sub">${empty}</p>`}</div>`;
 function runExtra(v,fresh){const x=S.extras.find(e=>e.id===v),c=char(V.id);if(!S.apis.some(a=>a.id===S.apiId)){close();return apiSheet()}busy?.abort();
  if(fresh){const id=uid();wins(c).push({id,name:x.name});c.win=id;S.chats[id]=[]}
@@ -1549,6 +1551,236 @@ Object.assign(A,{
   const raw=$("#mvval").value;let val;try{val=JSON.parse(raw)}catch{val=raw}const m=list[i];m.vset=(m.vset||[]).filter(x=>x.path!==editing.path);m.vset.push({path:editing.path,val});save();close();render(true)},
 });
 document.addEventListener("change",e=>{if(e.target.id==="mvm"&&V.name==="mvu"){const c=char(V.id);c.mvu=e.target.value==="on"?true:e.target.value==="off"?false:undefined;if(c.mvu===undefined)delete c.mvu;save();render(true)}});
+
+/* ---------- 插件 ----------
+   插件是一个 .html（或 .json）文件，放在隔离的小窗（沙盒 iframe）里运行：
+   没有网络、拿不到本站的数据，只能通过下面的受控接口读写，而且每项权限安装时都要你点头。
+   API 密钥永远不会给插件，调用文字模型由本程序代发。 */
+const PL_PERMS={"chat.read":"读取当前聊天内容、角色设定和世界书","chat.write":"代你发送消息、往聊天里添加消息","vars.read":"读取 MVU 变量","vars.write":"修改 MVU 变量","llm":"调用你设置的文字模型（用你的额度，看不到密钥）"};
+const PL_MODES={page:"全屏页面（工具页里的卡片）",float:"聊天页悬浮窗"};
+const PL_CSP="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'";
+const PL={cid:"",cand:null,calls:{}};
+
+function plShimFn(){
+ const pend=new Map(),hs={};let n=0;
+ const call=(m,a)=>new Promise((res,rej)=>{const id=++n;pend.set(id,[res,rej]);parent.postMessage({pl:1,id,m,a},"*")});
+ addEventListener("message",e=>{const d=e.data;if(!d||d.pl!==1)return;
+  if(d.ev){(hs[d.ev]||[]).slice().forEach(f=>{try{f(d.data)}catch(x){console.error(x)}});return}
+  const p=pend.get(d.id);if(!p)return;pend.delete(d.id);d.ok?p[0](d.res):p[1](new Error(d.err||"失败"))});
+ const on=(ev,f)=>{(hs[ev]||(hs[ev]=[])).push(f);return()=>{hs[ev]=hs[ev].filter(x=>x!==f)}};
+ const corner={on,ready:()=>call("ready"),
+  chat:{get:o=>call("chat.get",o||{}),info:()=>call("chat.info"),book:()=>call("chat.book"),send:(text,o)=>call("chat.send",Object.assign({text},o)),append:(text,o)=>call("chat.append",Object.assign({text},o))},
+  vars:{get:()=>call("vars.get"),set:(path,value)=>call("vars.set",{path,value})},
+  llm:o=>call("llm",typeof o==="string"?{prompt:o}:o),
+  store:{get:(k,s)=>call("store.get",{k,s}),set:(k,v,s)=>call("store.set",{k,v,s}),del:(k,s)=>call("store.del",{k,s})},
+  ui:{toast:t=>call("ui.toast",t),close:()=>call("ui.close")}};
+ window.corner=corner;
+ /* 酒馆助手风格的别名（只有一小部分） */
+ const EV={message_received:"message",MESSAGE_RECEIVED:"message",message_sent:"sent",MESSAGE_SENT:"sent"};
+ window.eventOn=(ev,f)=>({stop:on(EV[ev]||ev,f)});window.waitGlobalInitialized=async()=>{};
+ window.getChatMessages=async()=>(await corner.chat.get({last:100})).map(m=>({message_id:m.id,role:m.role,name:m.name,message:m.text}));
+ window.getAllVariables=async()=>corner.vars.get();window.getVariables=window.getAllVariables;
+ window.generateRaw=async o=>{o=o||{};const m=(o.ordered_prompts||[]).filter(x=>x&&typeof x==="object"&&x.content).map(x=>({role:x.role||"user",content:x.content}));if(o.user_input)m.push({role:"user",content:o.user_input});return corner.llm({messages:m})};
+}
+const plShim=()=>`(${plShimFn.toString()})()`;
+function plDoc(p){
+ const cs=getComputedStyle(document.documentElement),vars=["--bg","--text","--sub","--pink","--pinkt","--green","--greent","--cream","--glass","--line","--shadow","--danger"].map(k=>`${k}:${cs.getPropertyValue(k).trim()}`).join(";");
+ const html=String(p.html).replace(/<!doctype[^>]*>/i,"");
+ return `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${PL_CSP}"><style>:root{${vars};color-scheme:${document.documentElement.dataset.theme==="dark"?"dark":"light"}}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif}*{box-sizing:border-box}</style><script>${plShim()}<\/script>${html}`;
+}
+const plFrame=(p,cid)=>`<iframe class="plf" sandbox="allow-scripts allow-forms" title="${esc(p.name)}" data-pid="${esc(p.id)}" data-cid="${esc(cid||"")}" srcdoc="${esc(plDoc(p))}"></iframe>`;
+
+/* ---- 宿主：处理插件发来的请求 ---- */
+const plChar=f=>char(f.dataset.cid);
+const plSafe=m=>String(m.text||"").replace(MVU_STRIP,"").replace(/<pic>[\s\S]*?<\/pic>/g,"").trim().slice(0,6000);
+const plData=p=>(S.plugData[p.id]||={g:{},c:{}});
+const plClamp=(n,a,b,d)=>Number.isFinite(+n)?Math.min(b,Math.max(a,+n)):d;
+async function plCall(p,f,m,a){
+ a=a||{};const need=k=>{if(!p.perms.includes(k))throw new Error(`没有「${PL_PERMS[k]}」的权限`)};
+ const ctx=()=>{const c=plChar(f);if(!c)throw new Error("还没有打开过聊天，先进入一个角色的聊天再用");return c};
+ switch(m){
+  case "ready":{const c=plChar(f);return {plugin:p.name,char:c?.name||"",user:c?uname(c):"",dark:document.documentElement.dataset.theme==="dark"}}
+  case "chat.get":{need("chat.read");const c=ctx(),n=Math.round(plClamp(a.last,1,100,20));return msgs(c).map((m,i)=>({id:i,role:m.role,name:m.role==="user"?uname(c):c.name,text:plSafe(m),off:!!m.off})).filter(x=>!x.off&&x.text).slice(-n)}
+  case "chat.info":{need("chat.read");const c=ctx();return {char:c.name,user:uname(c),description:(c.description||"").slice(0,3000),personality:(c.personality||"").slice(0,1500),scenario:(c.scenario||"").slice(0,1500)}}
+  case "chat.book":{need("chat.read");const c=ctx();return mvEntries(c).filter(e=>e.on&&!MVU_SKIP.test(e.title||"")).slice(0,200).map(e=>({title:e.title,keys:e.keys,constant:!!e.constant,content:String(e.content||"").slice(0,3000)}))}
+  case "chat.append":{need("chat.write");const c=ctx(),t=String(a.text||"").slice(0,8000);if(!t)throw new Error("内容是空的");const role=a.role==="user"?"user":"assistant";(S.chats[winKey(c)]||=[]).push({role,text:t,t:Date.now(),from:p.name});save();if(V.name==="chat"&&V.id===c.id)render(true);return true}
+  case "chat.send":{need("chat.write");const c=ctx(),t=String(a.text||"").trim().slice(0,8000);if(!t)throw new Error("内容是空的");if(busy)throw new Error("AI 正在回复，等一下");if(!S.apis.some(x=>x.id===S.apiId))throw new Error("还没有设置文字模型");
+   const list=(S.chats[winKey(c)]||=[]);list.push({role:"user",text:t,t:Date.now(),from:p.name});save();if(V.name==="chat"&&V.id===c.id)render(true);await reply(c);const last=list.at(-1);return last&&last.role==="assistant"?plSafe(last):""}
+  case "vars.get":{need("vars.read");const c=ctx(),x=mvCtx(c,msgs(c),-1);return {stat_data:x.stat,display_data:x.display,delta_data:x.delta}}
+  case "vars.set":{need("vars.write");const c=ctx(),list=msgs(c),i=list.map(x=>x.role).lastIndexOf("assistant");if(i<0)throw new Error("还没有 AI 回复可以记这次修改");const pp=mvPath(String(a.path||""));if(!pp.length||pp.some(BAD_KEY))throw new Error("路径不对");const v=JSON.parse(JSON.stringify(a.value??null)),mm=list[i];mm.vset=(mm.vset||[]).filter(x=>x.path!==a.path);mm.vset.push({path:String(a.path),val:v});save();return true}
+  case "llm":{need("llm");const ap=S.apis.find(x=>x.id===S.apiId);if(!ap)throw new Error("还没有设置文字模型");
+   const now=Date.now(),L=(PL.calls[p.id]||=[]).filter(t=>now-t<60000);if(L.length>=20)throw new Error("调用太频繁了，一分钟最多 20 次");L.push(now);PL.calls[p.id]=L;
+   let ms=[];if(a.system)ms.push({role:"system",content:String(a.system)});
+   if(Array.isArray(a.messages))ms.push(...a.messages.filter(x=>x&&typeof x.content==="string"&&x.content).map(x=>({role:x.role==="assistant"||x.role==="system"?x.role:"user",content:x.content})));
+   else ms.push({role:"user",content:String(a.prompt||"")})
+   if(!ms.length||ms.reduce((s,x)=>s+x.content.length,0)>80000)throw new Error("提示词为空或太长");
+   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),120000);
+   try{const r=await fetch(apiURL(ap,"/chat/completions"),{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+ap.key.trim()},body:JSON.stringify({model:ap.model,messages:ms,temperature:plClamp(a.temperature,0,2,.8),max_tokens:Math.round(plClamp(a.max_tokens,16,4000,1200))})});
+    if(!r.ok)throw new Error(`接口返回 ${r.status}`);const j=await r.json();p.stats=p.stats||{};p.stats.llm=(p.stats.llm||0)+1;save();return j.choices?.[0]?.message?.content||""}
+   catch(e){throw new Error(e.name==="AbortError"?"模型超时了":e.message||"调用失败")}finally{clearTimeout(to)}}
+  case "store.get":{const d=plData(p),c=plChar(f),sc=a.s==="global"||!c?d.g:(d.c[winKey(c)]||{});return sc[String(a.k)]??null}
+  case "store.set":case "store.del":{const d=plData(p),c=plChar(f),glob=a.s==="global"||!c;let sc=glob?d.g:(d.c[winKey(c)]||={});const k=String(a.k);if(BAD_KEY(k))throw new Error("名字不能用");
+   if(m==="store.del")delete sc[k];else{const v=JSON.parse(JSON.stringify(a.v??null)),old=sc[k];sc[k]=v;if(JSON.stringify(d).length>1.5e6){if(old===undefined)delete sc[k];else sc[k]=old;throw new Error("这个插件的存储超过 1.5MB 了")}}
+   save();return true}
+  case "ui.toast":toast(String(a).slice(0,80));return true;
+  case "ui.close":if(V.name==="plugin")history.back();else{$("#plfloat .plpanel.on")?.classList.remove("on")}return true;
+ }
+ throw new Error("没有这个接口："+m);
+}
+addEventListener("message",async e=>{const d=e.data;if(!d||d.pl!==1||!d.m)return;
+ const f=[...document.querySelectorAll("iframe.plf")].find(x=>x.contentWindow===e.source);if(!f)return;
+ const p=S.plugins.find(x=>x.id===f.dataset.pid),out=(ok,x)=>{try{e.source.postMessage({pl:1,id:d.id,ok,[ok?"res":"err"]:x},"*")}catch{}};
+ if(!p||!p.on)return out(false,"插件已停用");
+ try{out(true,await plCall(p,f,d.m,d.a))}catch(x){out(false,x?.message||"失败")}});
+function plEmit(cid,ev,data){for(const f of document.querySelectorAll("iframe.plf")){if(f.dataset.cid&&f.dataset.cid!==cid)continue;try{f.contentWindow.postMessage({pl:1,ev,data},"*")}catch{}}}
+
+/* ---- 悬浮窗：只在聊天页出现，切换聊天才重建 ---- */
+function plSync(){
+ let box=$("#plfloat");const fl=S.plugins.filter(p=>p.on&&p.modes.includes("float"));
+ if(V.name!=="chat"||!fl.length){box?.remove();return}
+ if(!box){box=document.createElement("div");box.id="plfloat";document.body.appendChild(box)}
+ const sig=V.id+"|"+fl.map(p=>p.id).join(",");
+ if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML=`<div class="plpanels"></div><div class="plbtns">${fl.map(p=>`<button class="plbtn glass" data-a="plfloat" data-v="${esc(p.id)}" aria-label="${esc(p.name)}">${esc([...p.name][0]||"插")}</button>`).join("")}</div>`}
+}
+Object.assign(A,{
+ plfloat(id){const box=$("#plfloat"),panels=box.querySelector(".plpanels");let el=[...panels.children].find(x=>x.dataset.pid===id);const p=S.plugins.find(x=>x.id===id);
+  const was=el?.classList.contains("on");panels.querySelectorAll(".plpanel").forEach(x=>x.classList.remove("on"));
+  if(was)return;if(!el){el=document.createElement("div");el.className="plpanel glass";el.dataset.pid=id;el.innerHTML=`<div class="plbar"><b class="cut">${esc(p.name)}</b><button class="icon" data-a="plmin" aria-label="收起" style="width:34px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button></div>${plFrame(p,V.id)}`;panels.appendChild(el)}
+  el.classList.add("on")},
+ plmin(){$("#plfloat .plpanel.on")?.classList.remove("on")},
+ plopen(id){PL.cid=V.name==="chat"?V.id:S.ui.lastChat||"";go("plugin",id)},
+});
+
+/* ---- 页面 ---- */
+VIEWS.plugin=()=>{const p=S.plugins.find(x=>x.id===V.id);if(!p)return page("<p class='sub'>这个插件已经不在了。</p>","插件");
+ return `${blobs}<div class="plpage">${plFrame(p,PL.cid)}</div>${head(esc(p.name))}`};
+const plModesText=p=>p.modes.map(m=>m==="page"?"页面":"悬浮窗").join(" + ");
+VIEWS.plugins=()=>page(`<div class="lg"><button class="btn pri" data-a="plimport" style="width:100%">导入插件（.html / .json）</button><div class="btns"><button class="btn" data-a="plsample">安装示例：小手机</button><button class="btn" data-a="pldoc">插件开发说明</button></div></div>
+ <p class="sub" style="margin:10px 2px 14px">插件在隔离的小窗里运行：没有网络，看不到你的 API 密钥和其他数据，只能用你同意过的接口。不过一个有“读取聊天”权限的插件理论上仍可能把内容带出去，只装你信得过的。</p>
+ ${S.plugins.map(p=>row("plmanage",esc(p.name),`${plModesText(p)}${p.on?"":" · 已停用"}`,esc(p.id))).join("")||'<p class="sub">还没有插件。</p>'}`,"插件");
+
+function plParse(text,name){
+ let o;const t=text.trim();
+ if(t[0]==="{"){o=JSON.parse(t);if(typeof o.html!=="string")throw new Error("JSON 里没有 html 字段")}
+ else{const m=/<meta\s+name=["']corner-plugin["']\s+content=(?:"([^"]*)"|'([^']*)')/i.exec(t);if(!m)throw new Error("这个 HTML 里没有 corner-plugin 声明（见“插件开发说明”）");
+  o=JSON.parse((m[1]??m[2]).replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,"&"));o.html=t}
+ const nm=String(o.name||name||"").trim().slice(0,30);if(!nm)throw new Error("插件没有名字");
+ return {id:String(o.id||nm).replace(/[^\w\u4e00-\u9fa5.-]/g,"_").slice(0,40),name:nm,desc:String(o.desc||"").slice(0,200),version:String(o.version||"1").slice(0,12),
+  modes:[].concat(o.modes||["page"]).filter(x=>PL_MODES[x]),perms:[].concat(o.perms||[]).filter(x=>PL_PERMS[x]),html:o.html}
+}
+function plConfirm(c){
+ PL.cand=c;const old=S.plugins.find(p=>p.id===c.id);
+ sheet(`<h1>${old?"更新":"安装"}插件「${esc(c.name)}」</h1><p class="sub">${esc(c.desc)||"没有简介"}${c.version?` · 版本 ${esc(c.version)}`:""}</p>
+  <h2>它想要</h2>${c.perms.length?c.perms.map(k=>`<p style="margin:6px 0">· ${esc(PL_PERMS[k])}</p>`).join(""):'<p class="sub">不需要任何权限（只能自己显示东西）。</p>'}
+  <p class="sub" style="margin-top:10px">出现方式：${c.modes.map(m=>PL_MODES[m]).join("、")||"页面"}。装进来之后可以在管理页里随时收回权限。</p>
+  <div class="btns"><button class="btn pri" data-a="plinstall">${old?"更新":"安装"}</button><button class="btn" data-a="close">取消</button></div>`)}
+Object.assign(A,{
+ plimport:()=>pickFile(".html,.htm,.json,text/html,application/json",async f=>{try{plConfirm(plParse(await f.text(),f.name.replace(/\.\w+$/,"")))}catch(e){toast(e.message||"读不出这个插件")}}),
+ plinstall(){const c=PL.cand;if(!c)return;if(!c.modes.length)c.modes=["page"];const old=S.plugins.findIndex(p=>p.id===c.id);
+  if(old>=0){const o=S.plugins[old];S.plugins[old]={...c,on:o.on,perms:c.perms.filter(k=>o.perms.includes(k)||!o.want?.includes(k)),want:c.perms,stats:o.stats,modes:o.modes.filter(m=>c.modes.includes(m)).length?o.modes.filter(m=>c.modes.includes(m)):c.modes}}
+  else S.plugins.push({...c,want:c.perms.slice(),on:true,stats:{}});
+  PL.cand=null;save();close();toast("装好了");render(true)},
+ plsample(){plConfirm(plParse(PL_SAMPLE,"小手机"))},
+ pldoc(){sheet(`<h1>插件开发说明</h1><p class="sub">把下面整段复制给任何一个 AI，再告诉它你想要什么插件，它就能写出可以直接导入的 .html 文件。</p><pre class="pldoc">${esc(PL_DOC)}</pre><div class="btns"><button class="btn pri" data-a="plcopydoc">复制说明</button><button class="btn" data-a="close">关闭</button></div>`)},
+ async plcopydoc(){try{await navigator.clipboard.writeText(PL_DOC);toast("已复制")}catch{toast("复制失败，请长按文字复制")}},
+ plmanage(id){const p=S.plugins.find(x=>x.id===id);if(!p)return;editing={pl:id};
+  const chk=(i,t,on)=>`<label style="display:flex;gap:10px;align-items:center;min-height:42px"><input type="checkbox" id="${i}" ${on?"checked":""} style="width:20px;height:20px">${t}</label>`;
+  sheet(`<h1>${esc(p.name)}</h1><p class="sub">${esc(p.desc)||"没有简介"} · 版本 ${esc(p.version)}${p.stats?.llm?` · 调用过文字模型 ${p.stats.llm} 次`:""}</p>
+   ${chk("pl-on","启用",p.on)}<h2>出现方式</h2>${Object.entries(PL_MODES).map(([k,v])=>chk("plm-"+k,v,p.modes.includes(k))).join("")}
+   <h2>权限</h2>${(p.want||[]).length?(p.want||[]).map(k=>chk("plp-"+k,esc(PL_PERMS[k]),p.perms.includes(k))).join(""):'<p class="sub">没有申请权限。</p>'}
+   <div class="btns"><button class="btn pri" data-a="plapply">保存</button><button class="btn" data-a="plexport">导出</button><button class="btn" data-a="plclear">清空它的数据</button><button class="btn danger" data-a="pldel">删除</button></div>`)},
+ plapply(){const p=S.plugins.find(x=>x.id===editing.pl);if(!p)return;p.on=$("#pl-on").checked;p.modes=Object.keys(PL_MODES).filter(k=>document.getElementById("plm-"+k)?.checked);if(!p.modes.length)p.modes=["page"];p.perms=(p.want||[]).filter(k=>document.getElementById("plp-"+k)?.checked);save();close();render(true);plSync()},
+ plexport(){const p=S.plugins.find(x=>x.id===editing.pl);if(p)saveJSON({id:p.id,name:p.name,desc:p.desc,version:p.version,modes:p.modes,perms:p.want||p.perms,html:p.html},p.name)},
+ plclear(){const p=S.plugins.find(x=>x.id===editing.pl);if(!p)return;delete S.plugData[p.id];save();close();toast("清空了")},
+ pldel(){const p=S.plugins.find(x=>x.id===editing.pl);if(!p)return;S.plugins=S.plugins.filter(x=>x!==p);delete S.plugData[p.id];save();close();$("#plfloat")?.remove();render(true)},
+});
+
+const PL_DOC=`# 小角落插件开发说明
+
+插件是一个单独的 .html 文件，开头用一个 meta 声明自己（单引号包着 JSON）：
+
+<meta name="corner-plugin" content='{"name":"小手机","desc":"一句话简介","version":"1","modes":["page","float"],"perms":["chat.read","llm"]}'>
+
+- modes：page = 工具页里的全屏卡片；float = 聊天页右下角的悬浮窗。可以写一个或两个。
+- perms（用到哪个申请哪个，没申请的调用会被拒绝）：
+  chat.read 读取当前聊天/角色设定/世界书；chat.write 代用户发消息或添加消息；
+  vars.read / vars.write 读写 MVU 变量；llm 调用用户设置的文字模型。
+
+运行环境：隔离的沙盒小窗。不能联网（fetch/XHR 无效），不能加载外部图片（图片请用 data: 或 blob:），
+可以用 cdnjs.cloudflare.com 和 cdn.jsdelivr.net 上的脚本库。页面宽度约 340~420px（手机），要做成自适应。
+已经注入了 CSS 变量，可以直接用来配色（自动适配白天/夜间）：
+--bg --text --sub --pink --pinkt --green --greent --cream --glass --line --shadow --danger
+
+接口（全部返回 Promise，失败时抛出带中文原因的 Error）：
+- corner.ready() → {plugin, char, user, dark}
+- corner.chat.get({last:20}) → [{id, role:"user"|"assistant", name, text}]    需要 chat.read
+- corner.chat.info() → {char, user, description, personality, scenario}        需要 chat.read
+- corner.chat.book() → [{title, keys, constant, content}]                      需要 chat.read
+- corner.chat.send(text) → AI 的回复文本（以用户身份发一条并让 AI 回复）      需要 chat.write
+- corner.chat.append(text, {role:"assistant"|"user"})  往聊天里加一条消息      需要 chat.write
+- corner.vars.get() → {stat_data, display_data, delta_data}                     需要 vars.read
+- corner.vars.set(path, value)  例：corner.vars.set("悠纪.好感度", 50)          需要 vars.write
+- corner.llm("提示词") 或 corner.llm({system, prompt, messages:[{role,content}], temperature, max_tokens}) → 文本   需要 llm（每分钟最多 20 次）
+- corner.store.get(key, scope) / set(key, value, scope) / del(key, scope)  插件自己的存储；scope 默认 "chat"（按聊天窗口分开），"global" 为全局；总量上限 1.5MB
+- corner.ui.toast(文字) / corner.ui.close()
+- corner.on("message", fn)  AI 回复完成时触发，参数 {id, text}；corner.on("sent", fn) 用户发消息时触发
+另有少量酒馆助手同名函数：getChatMessages、getAllVariables、getVariables、generateRaw、eventOn。
+
+写法要点：只用一个文件；样式写在 <style> 里；先 await corner.ready()；所有可能失败的调用用 try/catch 并把原因显示给用户。`;
+
+const PL_SAMPLE=`<meta name="corner-plugin" content='{"id":"sample-phone","name":"小手机","desc":"示例：和角色用手机聊天，会参考当前剧情和变量","version":"1","modes":["page","float"],"perms":["chat.read","vars.read","llm","chat.write"]}'>
+<style>
+body{display:flex;flex-direction:column;height:100vh;background:var(--bg)}
+#top{padding:12px 14px 8px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+#av{width:34px;height:34px;border-radius:50%;background:var(--pink);color:var(--pinkt);display:grid;place-items:center;font-weight:600}
+#nm{font-size:15px}#st{font-size:11.5px;color:var(--sub)}
+#list{flex:1;overflow:auto;padding:12px 12px 4px;display:flex;flex-direction:column;gap:8px}
+.b{max-width:78%;padding:8px 12px;border-radius:16px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:14.5px;line-height:1.5}
+.me{align-self:flex-end;background:var(--green);color:var(--greent);border-bottom-right-radius:5px}
+.ta{align-self:flex-start;background:var(--glass);border:1px solid var(--line);border-bottom-left-radius:5px}
+.tip{align-self:center;font-size:12px;color:var(--sub)}
+#bar{display:flex;gap:8px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#in{flex:1;border:1px solid var(--line);background:var(--glass);color:var(--text);border-radius:20px;padding:9px 14px;font:inherit;outline:0}
+button{border:0;border-radius:20px;padding:0 14px;background:var(--pink);color:var(--pinkt);font:inherit;min-height:38px}
+button.g{background:var(--glass);color:var(--sub);border:1px solid var(--line)}
+</style>
+<div id="top"><div id="av">?</div><div><div id="nm">…</div><div id="st">在线</div></div><span style="flex:1"></span><button class="g" id="fw" title="把这段聊天发到剧情里">转到剧情</button></div>
+<div id="list"></div>
+<div id="bar"><input id="in" placeholder="发条消息…" autocomplete="off"><button id="go">发送</button></div>
+<script>
+var L=document.getElementById("list"),I=document.getElementById("in"),msgs=[],info={char:"",user:""},busy=false;
+function add(who,t){var d=document.createElement("div");d.className="b "+who;d.textContent=t;L.appendChild(d);L.scrollTop=L.scrollHeight;return d}
+function tip(t){var d=document.createElement("div");d.className="tip";d.textContent=t;L.appendChild(d);L.scrollTop=L.scrollHeight}
+async function init(){
+ try{var r=await corner.ready();info.char=r.char;info.user=r.user}catch(e){}
+ document.getElementById("nm").textContent=info.char||"（先进入一个聊天）";document.getElementById("av").textContent=(info.char||"?").slice(0,1);
+ try{msgs=(await corner.store.get("msgs"))||[]}catch(e){tip(e.message)}
+ msgs.forEach(function(m){add(m.w,m.t)});if(!msgs.length)tip("在这里发的消息只属于手机，不会进剧情")
+}
+async function ask(text){
+ busy=true;document.getElementById("st").textContent="正在输入…";
+ try{
+  var ctx="",vars="";
+  try{var h=await corner.chat.get({last:8});ctx=h.map(function(m){return m.name+"："+m.text.slice(0,300)}).join("\\n")}catch(e){}
+  try{var v=await corner.vars.get();var s=JSON.stringify(v.stat_data);if(s&&s!=="{}")vars="当前状态数据（仅供参考）："+s.slice(0,1500)}catch(e){}
+  var info2=await corner.chat.info().catch(function(){return {}});
+  var sys="你是"+info.char+"，正在用手机和"+info.user+"发消息。像真人发微信一样回复：口语化、简短，可以拆成 1~3 条（每条一行），可以偶尔用表情或颜文字。不要写动作描写和旁白，不要加引号。\\n"+(info2.description?"【角色设定】\\n"+info2.description.slice(0,1500)+"\\n":"")+"【最近的剧情】\\n"+ctx+"\\n"+vars;
+  var hist=msgs.slice(-12).map(function(m){return {role:m.w==="me"?"user":"assistant",content:m.t}});
+  var out=await corner.llm({system:sys,messages:hist,temperature:.9,max_tokens:400});
+  out.split(/\\n+/).map(function(x){return x.trim()}).filter(Boolean).slice(0,4).forEach(function(x){msgs.push({w:"ta",t:x});add("ta",x)});
+  await corner.store.set("msgs",msgs.slice(-200));
+ }catch(e){tip("没发出去："+e.message)}
+ busy=false;document.getElementById("st").textContent="在线";
+}
+async function send(){var t=I.value.trim();if(!t||busy)return;I.value="";msgs.push({w:"me",t:t});add("me",t);await corner.store.set("msgs",msgs.slice(-200)).catch(function(){});ask(t)}
+document.getElementById("go").onclick=send;I.onkeydown=function(e){if(e.key==="Enter")send()};
+document.getElementById("fw").onclick=async function(){
+ if(!msgs.length)return corner.ui.toast("还没有聊天记录");
+ var t="【手机聊天记录】\\n"+msgs.slice(-12).map(function(m){return (m.w==="me"?info.user:info.char)+"："+m.t}).join("\\n");
+ try{await corner.chat.append(t,{role:"user"});corner.ui.toast("已放进剧情，下一条回复会看到")}catch(e){corner.ui.toast(e.message)}
+};
+init();
+<\/script>`;
 
 (async()=>{idb=await openDB();const old=await load();if(old)S={...structuredClone(DEF),...old,ui:{...DEF.ui,...old.ui}};migrate();history.replaceState(V,"");render();if(!idb)toast("这个打开方式无法保存数据，关掉后会丢失");navigator.storage?.persist?.().catch(()=>{})})();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
